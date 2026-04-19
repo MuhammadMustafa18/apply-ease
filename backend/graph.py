@@ -1,7 +1,9 @@
-from typing import TypedDict, Optional
+from typing import TypedDict, Optional, List
 from langgraph.graph import StateGraph, END
 from langchain_groq import ChatGroq
 import os
+import json
+import re
 
 class CareerState(TypedDict):
     job_description: str
@@ -11,7 +13,9 @@ class CareerState(TypedDict):
     evaluation_summary: Optional[str]
     evaluation_criteria: Optional[list]
     evaluation_advice: Optional[str]
-    suggested_resumes: Optional[list]
+    suggested_resumes: Optional[list] # Initial shortlist of IDs
+    attempts: Optional[List[dict]]     # List of all evaluations tried
+    winner_name: Optional[str]        # Name of the best resume found
 
 def score_to_grade(score: float) -> str:
     if score >= 4.5: return "A+"
@@ -21,9 +25,8 @@ def score_to_grade(score: float) -> str:
     if score >= 2.0: return "D"
     return "F"
 
-# Simple evaluator node
-def evaluate_job(state: CareerState) -> dict:
-    # Using a high-capacity valid Groq model
+def _run_evaluation(cv_content: str, jd: str) -> dict:
+    """Core evaluation logic shared between nodes."""
     llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0.1)
     
     prompt = f"""You are a senior technical recruiter. Evaluate the candidate's CV against the Job Description.
@@ -42,17 +45,14 @@ Return ONLY raw JSON, no markdown, no extra text:
 }}
 
 CV:
-{state['cv_content']}
+{cv_content}
 
 JD:
-{state['job_description']}"""
+{jd}"""
     
     try:
         response = llm.invoke(prompt)
         text = response.content.strip()
-        
-        import json, re
-        # Find the JSON object even if the model hallucinates surrounding text
         json_match = re.search(r'\{.*\}', text, re.DOTALL)
         if json_match:
             text = json_match.group(0)
@@ -60,82 +60,143 @@ JD:
         data = json.loads(text)
         score = float(data.get("score", 0))
         
-        # Strategic Advice based on score thresholds
-        advice = "Below 2.5 → Job hi suitable nahi, leave it"
-        if score >= 4.0:
-            advice = "4.0+ → Strong match"
-        elif score >= 2.5:
-            advice = "2.5 – 3.9 → Middle ground — resume optimize karo, highlight better"
-
         return {
-            "evaluation_score": score,
-            "evaluation_grade": score_to_grade(score),
-            "evaluation_summary": str(data.get("summary", "Analysis completed.")),
-            "evaluation_criteria": data.get("criteria", []),
-            "evaluation_advice": advice
+            "score": score,
+            "grade": score_to_grade(score),
+            "summary": str(data.get("summary", "Analysis completed.")),
+            "criteria": data.get("criteria", [])
         }
     except Exception as e:
-        print(f"Error in evaluate_job: {e}")
+        print(f"Error in _run_evaluation: {e}")
         return {
-            "evaluation_score": 0.0,
-            "evaluation_grade": "F",
-            "evaluation_summary": "Error parsing advisor response. Please try again.",
-            "evaluation_criteria": [],
-            "evaluation_advice": "Unable to provide clear advice due to parsing error."
+            "score": 0.0,
+            "grade": "F",
+            "summary": "Error parsing advisor response.",
+            "criteria": []
         }
 
+def evaluate_job(state: CareerState) -> dict:
+    """Initial evaluation of the default resume."""
+    result = _run_evaluation(state['cv_content'], state['job_description'])
+    
+    # Initial attempt record
+    initial_attempt = {
+        "name": "Initial Resume",
+        "score": result['score'],
+        "grade": result['grade'],
+        "summary": result['summary']
+    }
+
+    return {
+        "evaluation_score": result['score'],
+        "evaluation_grade": result['grade'],
+        "evaluation_summary": result['summary'],
+        "evaluation_criteria": result['criteria'],
+        "attempts": [initial_attempt],
+        "winner_name": "Initial Resume"
+    }
 
 def shortlist_alternates(state: CareerState) -> dict:
     from db import get_all_resumes
-    import json
     
-    # Only shortlist if the current match isn't perfect
     if state.get("evaluation_score", 0) >= 4.8:
         return {"suggested_resumes": []}
 
     try:
         all_resumes = get_all_resumes()
-        # Filter out current default if we can identify it (simplified for now by list)
-        resume_options = [
-            {"id": r["id"], "name": r["name"]} 
-            for r in all_resumes
-        ]
+        # Filter out obvious duplicates or just get small names for selection
+        resume_options = [{"id": r["id"], "name": r["name"]} for r in all_resumes]
         
         if len(resume_options) <= 1:
             return {"suggested_resumes": []}
 
         llm = ChatGroq(model="llama-3.1-8b-instant", temperature=0.1)
+        prompt = f"""You are a career consultant.
+JD: {state['job_description']}
+
+Shortlist top 3 alternate resumes by name that could score HIGHER than the current one.
+Resumes: {json.dumps(resume_options)}
+
+Return ONLY JSON array of objects with 'id' and 'name'."""
         
-        prompt = f"""You are a career consultant. A user is applying for this Job Description:
-{state['job_description']}
-
-They just evaluated one resume, but we want to see if any of their OTHER resumes might be a better fit.
-Here is a list of their available resume names/specializations:
-{json.dumps(resume_options)}
-
-Based ONLY on the names, shortlist the top 3 (max) alternates that sound most relevant to the JD.
-Return ONLY a JSON array of objects with 'id' and 'name'. If none fit, return empty array [].
-"""
         response = llm.invoke(prompt)
-        text = response.content.strip()
-        
-        import re
-        json_match = re.search(r'\[.*\]', text, re.DOTALL)
+        json_match = re.search(r'\[.*\]', response.content.strip(), re.DOTALL)
         if json_match:
             suggestions = json.loads(json_match.group(0))
             return {"suggested_resumes": suggestions[:3]}
             
     except Exception as e:
-        print(f"Error in shortlist_alternates: {e}")
-        
+        print(f"Error in shortlist: {e}")
     return {"suggested_resumes": []}
+
+def optimize_matching(state: CareerState) -> dict:
+    """Iteratively apply shortlisted resumes and find the best match."""
+    from db import get_resume
+    
+    candidates = state.get("suggested_resumes", [])
+    if not candidates:
+        # Finalize advice for the single attempt
+        score = state['evaluation_score']
+        advice = "Below 2.5 → Job hi suitable nahi, leave it"
+        if score >= 4.0: advice = "4.0+ → Strong match"
+        elif score >= 2.5: advice = "2.5 – 3.9 → Middle ground — resume optimize karo"
+        return {"evaluation_advice": advice}
+
+    best_score = state['evaluation_score']
+    best_result = {
+        "evaluation_score": state['evaluation_score'],
+        "evaluation_grade": state['evaluation_grade'],
+        "evaluation_summary": state['evaluation_summary'],
+        "evaluation_criteria": state['evaluation_criteria'],
+        "winner_name": "Initial Resume"
+    }
+    all_attempts = list(state.get("attempts", []))
+
+    for cand in candidates:
+        row = get_resume(cand['id'])
+        if not row: continue
+        
+        eval_res = _run_evaluation(row['content'], state['job_description'])
+        
+        attempt = {
+            "name": cand['name'],
+            "score": eval_res['score'],
+            "grade": eval_res['grade'],
+            "summary": eval_res['summary']
+        }
+        all_attempts.append(attempt)
+        
+        if eval_res['score'] > best_score:
+            best_score = eval_res['score']
+            best_result = {
+                "evaluation_score": eval_res['score'],
+                "evaluation_grade": eval_res['grade'],
+                "evaluation_summary": eval_res['summary'],
+                "evaluation_criteria": eval_res['criteria'],
+                "winner_name": cand['name']
+            }
+
+    # Strategic Advice based on the BEST score found
+    advice = "Below 2.5 → Job hi suitable nahi, leave it"
+    if best_score >= 4.0:
+        advice = "4.0+ → Strong match"
+    elif best_score >= 2.5:
+        advice = "2.5 – 3.9 → Middle ground — resume optimize karo, highlight better"
+
+    return {
+        **best_result,
+        "attempts": all_attempts,
+        "evaluation_advice": advice
+    }
 
 # Build graph
 builder = StateGraph(CareerState)
 builder.add_node("evaluate", evaluate_job)
 builder.add_node("shortlist", shortlist_alternates)
+builder.add_node("optimize", optimize_matching)
 
 builder.set_entry_point("evaluate")
 builder.add_edge("evaluate", "shortlist")
-builder.add_edge("shortlist", END)
+builder.add_edge("shortlist", "optimize")
+builder.add_edge("optimize", END)
 graph = builder.compile()

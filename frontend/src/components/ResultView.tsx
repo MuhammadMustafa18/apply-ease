@@ -2,6 +2,7 @@ import { Card } from "./ui/card"
 import { Badge } from "./ui/badge"
 import { CheckCircle2, Trophy, Target, FileText } from "lucide-react"
 import { motion } from "framer-motion"
+import { cn } from "@/lib/utils"
 
 interface ResultCriteria {
   name: string
@@ -10,13 +11,21 @@ interface ResultCriteria {
   reason: string
 }
 
+interface ResultAttempt {
+  name: string
+  score: number
+  grade: string
+  summary: string
+}
+
 interface ResultData {
   evaluation_score: number
   evaluation_grade: string
   evaluation_summary: string
   evaluation_criteria?: ResultCriteria[]
   evaluation_advice?: string
-  suggested_resumes?: { id: number; name: string }[]
+  attempts?: ResultAttempt[]
+  winner_name?: string
 }
 
 interface ResultViewProps {
@@ -71,12 +80,25 @@ export function ResultView({ data }: ResultViewProps) {
           <div className="flex-1 space-y-10 w-full">
             <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
               <div className="space-y-2">
-                <h3 className="text-4xl font-medium tracking-tight text-claude-warmSilver font-serif">Assessment Result</h3>
+                <div className="flex items-center gap-3">
+                  <h3 className="text-4xl font-medium tracking-tight text-claude-warmSilver font-serif">Assessment Result</h3>
+                  {data.winner_name && data.winner_name !== "Initial Resume" && (
+                     <div className="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-black uppercase text-emerald-400 tracking-widest animate-pulse">
+                        Best Fit Found
+                     </div>
+                  )}
+                </div>
                 <div className="flex flex-wrap items-center gap-2.5 text-claude-stoneGray text-xs font-sans">
                   <div className="flex items-center gap-1 bg-claude-nearBlack px-2 py-0.5 rounded border border-white/5">
                     <Target className="w-3 h-3 text-claude-terracotta/70" />
                     <span className="font-bold tracking-tight">AI ANALYZED</span>
                   </div>
+                  {data.winner_name && (
+                    <div className="flex items-center gap-1 bg-white/5 px-2 py-0.5 rounded border border-white/5">
+                      <FileText className="w-3 h-3 opacity-40" />
+                      <span className="font-bold tracking-tight uppercase text-[9px] opacity-60">{data.winner_name}</span>
+                    </div>
+                  )}
                   {data.evaluation_advice && (
                     <div className="flex items-center gap-1 bg-claude-terracotta/10 px-2 py-0.5 rounded border border-claude-terracotta/20 text-claude-terracotta">
                       <span className="font-bold tracking-tight uppercase text-[9px]">Strategy: {data.evaluation_advice.split("→")[1] || data.evaluation_advice}</span>
@@ -89,13 +111,14 @@ export function ResultView({ data }: ResultViewProps) {
               </Badge>
             </div>
 
+            {/* Main Takeaway Panel */}
             <div className="p-8 rounded-claude-xl bg-claude-nearBlack/80 border border-white/5 relative group overflow-hidden shadow-inner">
               <div className="absolute -top-4 -right-4 opacity-[0.03] group-hover:opacity-[0.07] transition-opacity">
                 <Trophy className="w-32 h-32" />
               </div>
               <div className="relative z-10">
                 <h4 className="text-[11px] font-black uppercase tracking-[0.2em] text-claude-terracotta mb-5 font-sans flex items-center gap-2">
-                  <div className="w-4 h-[1px] bg-claude-terracotta/30" /> Key Takeaways
+                  <div className="w-4 h-[1px] bg-claude-terracotta/30" /> Winner's Narrative
                 </h4>
                 <p className="text-[17px] leading-relaxed text-claude-warmSilver italic font-serif">
                   "{data.evaluation_summary}"
@@ -103,10 +126,11 @@ export function ResultView({ data }: ResultViewProps) {
               </div>
             </div>
 
+            {/* Criteria Breakdown */}
             {data.evaluation_criteria && data.evaluation_criteria.length > 0 && (
               <div className="space-y-6 pt-2">
                 <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-claude-stoneGray opacity-50 font-sans flex items-center gap-2">
-                   Detailed Analysis
+                   Winning Performance Check
                 </h4>
                 <div className="grid grid-cols-1 gap-4">
                   {data.evaluation_criteria.map((c, i) => (
@@ -135,6 +159,43 @@ export function ResultView({ data }: ResultViewProps) {
               </div>
             )}
             
+            {/* Iterative Discovery Log */}
+            {data.attempts && data.attempts.length > 1 && (
+              <div className="pt-10 border-t border-white/5 space-y-6">
+                <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-claude-terracotta font-sans flex items-center gap-2">
+                  <div className="w-4 h-[1px] bg-claude-terracotta/30" /> Multi-Variant Discovery Log
+                </h4>
+                <div className="space-y-3">
+                   {data.attempts.map((att, i) => (
+                     <div key={i} className={cn(
+                       "flex items-center justify-between p-4 rounded-claude-lg border transition-all",
+                       att.name === data.winner_name 
+                        ? "bg-emerald-500/5 border-emerald-500/20" 
+                        : "bg-claude-nearBlack/40 border-white/5 opacity-50"
+                     )}>
+                        <div className="flex items-center gap-4">
+                           <div className={cn(
+                             "w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-black border",
+                             att.name === data.winner_name 
+                              ? "bg-emerald-500 text-claude-nearBlack border-emerald-400" 
+                              : "bg-white/5 text-claude-stoneGray border-white/10"
+                           )}>
+                             {att.score.toFixed(1)}
+                           </div>
+                           <div>
+                              <p className="text-xs font-bold text-claude-warmSilver">{att.name}</p>
+                              <p className="text-[9px] text-claude-stoneGray uppercase tracking-widest font-bold opacity-60">Result: Grade {att.grade}</p>
+                           </div>
+                        </div>
+                        {att.name === data.winner_name && (
+                           <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                        )}
+                     </div>
+                   ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center gap-10 pt-2 border-t border-white/5 pt-8">
                <div className="flex items-center gap-3">
                   <div className="w-2.5 h-2.5 rounded-full bg-emerald-600 shadow-[0_0_8px_rgba(5,150,105,0.4)]" />

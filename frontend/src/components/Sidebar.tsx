@@ -1,5 +1,5 @@
 import React from "react"
-import { Search, Folder, Users, Plus, FileText, LayoutDashboard } from "lucide-react"
+import { Search, Folder, Users, Plus, FileText, LayoutDashboard, User } from "lucide-react"
 import { cn } from "../lib/utils"
 import { Button } from "./ui/button"
 import { NavLink } from "react-router-dom"
@@ -71,6 +71,20 @@ export function Sidebar() {
             >
               <FileText className="w-3.5 h-3.5" />
               Resumes
+            </Button>
+          )}
+        </NavLink>
+        <NavLink to="/profile">
+          {({ isActive }) => (
+            <Button 
+              variant={isActive ? "secondary" : "ghost"} 
+              className={cn(
+                "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
+                isActive ? "bg-white/5 text-claude-warmSilver shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+              )}
+            >
+              <User className="w-3.5 h-3.5" />
+              profile.md
             </Button>
           )}
         </NavLink>

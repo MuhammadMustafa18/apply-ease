@@ -113,3 +113,49 @@ async def get_default():
         "created_at": row["created_at"],
         "default": True
     }
+
+
+profile_path = Path(__file__).parent.parent / "data" / "profile.md"
+
+DEFAULT_PROFILE = """# Profile — Muhammad Mustafa
+
+## Core skills
+- LangGraph, LangChain, FastAPI, RAG pipelines
+- Python, TypeScript, Next.js
+...
+
+## Projects (with impact)
+- AI Voice Banking Agent: LangGraph + ChromaDB + MCP, real-time intent routing...
+- Neighbourly: H3 spatial indexing, Upstash Redis, 3-stage geolocation...
+
+## Experience highlights
+- Freelance: 50k records/day scraping pipelines, 40% error reduction
+...
+
+## Soft skills / working style
+- Builder mindset, ships fast, works with ambiguous requirements
+...
+
+## What I'm targeting
+- AI engineering roles, agentic systems, RAG/LLM infra
+- Open to: remote, full-time
+
+## What I won't do
+- Pure frontend, non-AI roles
+"""
+
+class ProfileRequest(BaseModel):
+    content: str
+
+@app.get("/profile")
+def get_profile():
+    if not profile_path.exists():
+        profile_path.parent.mkdir(exist_ok=True)
+        profile_path.write_text(DEFAULT_PROFILE, encoding='utf-8')
+    return {"content": profile_path.read_text(encoding='utf-8')}
+
+@app.post("/profile")
+def save_profile(req: ProfileRequest):
+    profile_path.parent.mkdir(exist_ok=True)
+    profile_path.write_text(req.content, encoding='utf-8')
+    return {"status": "success"}

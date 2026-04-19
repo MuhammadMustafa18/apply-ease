@@ -3,6 +3,7 @@ import { Routes, Route } from "react-router-dom"
 import { Sidebar } from "./components/Sidebar"
 import { EvaluationsPage } from "./EvaluationsPage"
 import { ResumesPage } from "./ResumesPage"
+import { ProfilePage } from "./ProfilePage"
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<EvaluationsPage />} />
           <Route path="/resumes" element={<ResumesPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
         </Routes>
 
         {/* Global Floating Actions */}
