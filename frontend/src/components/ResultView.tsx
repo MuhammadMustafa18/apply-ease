@@ -1,6 +1,6 @@
 import { Card } from "./ui/card"
 import { Badge } from "./ui/badge"
-import { CheckCircle2 } from "lucide-react"
+import { CheckCircle2, Trophy, Target } from "lucide-react"
 import { motion } from "framer-motion"
 
 interface ResultData {
@@ -20,78 +20,89 @@ export function ResultView({ data }: ResultViewProps) {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6 }}
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.7, ease: "easeOut" }}
       className="w-full"
     >
-      <Card className="glass-card border-white/5 p-8 rounded-2xl">
-        <div className="flex flex-col md:flex-row gap-8 items-start">
-          <div className="relative w-32 h-32 flex-shrink-0">
+      <Card className="bg-claude-darkSurface border border-white/5 p-10 rounded-claude-2xl shadow-[0_0_0_1px_rgba(255,255,255,0.05),0_12px_48px_rgba(0,0,0,0.5)]">
+        <div className="flex flex-col md:flex-row gap-12 items-center md:items-start">
+          <div className="relative w-40 h-40 flex-shrink-0">
              <svg className="w-full h-full transform -rotate-90">
                <circle
-                 cx="64"
-                 cy="64"
-                 r="58"
+                 cx="80"
+                 cy="80"
+                 r="74"
                  fill="transparent"
                  stroke="currentColor"
-                 strokeWidth="10"
-                 className="text-white/5"
+                 strokeWidth="12"
+                 className="text-claude-nearBlack/50"
                />
                <motion.circle
-                 cx="64"
-                 cy="64"
-                 r="58"
+                 cx="80"
+                 cy="80"
+                 r="74"
                  fill="transparent"
                  stroke="currentColor"
-                 strokeWidth="10"
-                 strokeDasharray={364.4}
-                 initial={{ strokeDashoffset: 364.4 }}
-                 animate={{ strokeDashoffset: 364.4 - (364.4 * scorePercentage) / 100 }}
-                 transition={{ duration: 1.5, ease: "easeOut" }}
-                 className="text-primary"
+                 strokeWidth="12"
+                 strokeDasharray={464.9}
+                 initial={{ strokeDashoffset: 464.9 }}
+                 animate={{ strokeDashoffset: 464.9 - (464.9 * scorePercentage) / 100 }}
+                 transition={{ duration: 2, ease: "easeOut" }}
+                 className="text-claude-terracotta"
                />
              </svg>
              <div className="absolute inset-0 flex flex-col items-center justify-center">
-               <span className="text-3xl font-black tracking-tighter">{data.evaluation_score.toFixed(1)}</span>
-               <span className="text-[10px] font-bold opacity-40 uppercase tracking-widest leading-none">Score</span>
+               <span className="text-4xl font-black tracking-tighter text-claude-warmSilver font-sans">{data.evaluation_score.toFixed(1)}</span>
+               <span className="text-[10px] font-black opacity-30 uppercase tracking-[0.2em] leading-none font-sans mt-1">Score</span>
              </div>
           </div>
 
-          <div className="flex-1 space-y-6">
-            <div className="flex justify-between items-start">
-              <div>
-                <h3 className="text-2xl font-bold tracking-tight mb-1">Career Alignment</h3>
-                <p className="text-sm text-muted-foreground/60 font-medium">Model Analysis: 3.1 Flash</p>
+          <div className="flex-1 space-y-10 w-full">
+            <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+              <div className="space-y-2">
+                <h3 className="text-4xl font-medium tracking-tight text-claude-warmSilver font-serif">Assessment Result</h3>
+                <div className="flex items-center gap-2.5 text-claude-stoneGray text-xs font-sans">
+                  <div className="flex items-center gap-1 bg-claude-nearBlack px-2 py-0.5 rounded border border-white/5">
+                    <Target className="w-3 h-3 text-claude-terracotta/70" />
+                    <span className="font-bold tracking-tight">AI ANALYZED</span>
+                  </div>
+                </div>
               </div>
-              <Badge variant="secondary" className="bg-primary text-primary-foreground text-xs font-black px-3 py-1 rounded-lg">
-                GRADE {data.evaluation_grade}
+              <Badge className="bg-claude-terracotta text-white text-[12px] font-black px-5 py-2 rounded-claude-lg shadow-xl uppercase tracking-widest border-none">
+                Grade {data.evaluation_grade}
               </Badge>
             </div>
 
-            <div className="p-5 rounded-xl bg-white/[0.03] border border-white/5 relative group">
-              <div className="absolute top-4 right-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                <CheckCircle2 className="w-8 h-8" />
+            <div className="p-8 rounded-claude-xl bg-claude-nearBlack/80 border border-white/5 relative group overflow-hidden shadow-inner">
+              <div className="absolute -top-4 -right-4 opacity-[0.03] group-hover:opacity-[0.07] transition-opacity">
+                <Trophy className="w-32 h-32" />
               </div>
-              <h4 className="text-[10px] font-bold uppercase tracking-widest text-primary mb-3">Advisor Summary</h4>
-              <p className="text-sm leading-relaxed text-muted-foreground font-medium">
-                "{data.evaluation_summary}"
-              </p>
+              <div className="relative z-10">
+                <h4 className="text-[11px] font-black uppercase tracking-[0.2em] text-claude-terracotta mb-5 font-sans flex items-center gap-2">
+                  <div className="w-4 h-[1px] bg-claude-terracotta/30" /> Key Takeaways
+                </h4>
+                <p className="text-[17px] leading-relaxed text-claude-warmSilver italic font-serif">
+                  "{data.evaluation_summary}"
+                </p>
+              </div>
             </div>
             
-            <div className="flex items-center gap-6 pt-2">
-               <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="text-[11px] font-bold opacity-60">High Confidence</span>
+            <div className="flex items-center gap-10 pt-2 border-t border-white/5 pt-8">
+               <div className="flex items-center gap-3">
+                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-600 shadow-[0_0_8px_rgba(5,150,105,0.4)]" />
+                  <span className="text-[12px] font-black uppercase tracking-widest text-claude-oliveGray font-sans">High Confidence</span>
                </div>
-               <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-primary" />
-                  <span className="text-[11px] font-bold opacity-60">Verified Skills</span>
+               <div className="flex items-center gap-3">
+                  <div className="w-2.5 h-2.5 rounded-full bg-claude-terracotta shadow-[0_0_8px_rgba(201,100,66,0.4)]" />
+                  <span className="text-[12px] font-black uppercase tracking-widest text-claude-oliveGray font-sans">Verified Skills</span>
                </div>
             </div>
           </div>
         </div>
       </Card>
+
     </motion.div>
   )
 }
+

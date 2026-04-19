@@ -12,26 +12,48 @@ class CareerState(TypedDict):
 
 # Simple evaluator node
 def evaluate_job(state: CareerState) -> dict:
-    llm = ChatGroq(model="meta-llama/llama-4-scout-17b-16e-instruct", temperature=0.2)
-    prompt = f"""You are a career advisor. Given the CV and job description, provide:
-- Score (0.0 to 5.0)
-- Grade (A/B/C/D/F)
-- One line summary of fit
+    llm = ChatGroq(model="meta-llama/llama-4-scout-17b-16e-instruct", temperature=0.1)
+    prompt = f"""You are a senior career advisor. Evaluate the CV against the Job Description.
+Return ONLY raw JSON. No introductory text, no markdown code blocks, just pure JSON.
 
-CV: {state['cv_content']}
-JD: {state['job_description']}
+Desired JSON Format:
+{{
+  "score": float (0.0 to 5.0),
+  "grade": string (A+, A, B, C, D, or F),
+  "summary": string (one-line professional advisor summary)
+}}
 
-Respond in JSON format: {{"score": float, "grade": str, "summary": str}}"""
+CV:
+{state['cv_content']}
+
+JD:
+{state['job_description']}"""
     
-    response = llm.invoke(prompt)
-    # Parse JSON (simplified; use json.loads in real code)
-    import json
-    data = json.loads(response.content)
-    return {
-        "evaluation_score": data["score"],
-        "evaluation_grade": data["grade"],
-        "evaluation_summary": data["summary"]
-    }
+    try:
+        response = llm.invoke(prompt)
+        text = response.content.strip()
+        
+        # Robustly extract JSON if wrapped in code blocks
+        import json
+        import re
+        
+        json_match = re.search(r'(\{.*\})', text, re.DOTALL)
+        if json_match:
+            text = json_match.group(1)
+            
+        data = json.loads(text)
+        return {
+            "evaluation_score": float(data.get("score", 0)),
+            "evaluation_grade": str(data.get("grade", "N/A")),
+            "evaluation_summary": str(data.get("summary", "Analysis completed."))
+        }
+    except Exception as e:
+        print(f"Error in evaluate_job: {e}")
+        return {
+            "evaluation_score": 0.0,
+            "evaluation_grade": "N/A",
+            "evaluation_summary": "Error parsing advisor response. Please try again."
+        }
 
 # Build graph
 builder = StateGraph(CareerState)

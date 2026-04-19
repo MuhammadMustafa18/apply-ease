@@ -20,6 +20,7 @@ export default {
     },
     extend: {
       colors: {
+      colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
@@ -53,11 +54,28 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        claude: {
+          nearBlack: "#141413",
+          darkSurface: "#30302e",
+          terracotta: "#c96442",
+          warmSilver: "#b0aea5",
+          oliveGray: "#5e5d59",
+          stoneGray: "#87867f",
+          parchment: "#f5f4ed",
+          sand: "#e8e6dc",
+          cream: "#f0eee6",
+        }
       },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+        "claude-sm": "4px",
+        "claude-md": "8px",
+        "claude-lg": "12px",
+        "claude-xl": "16px",
+        "claude-2xl": "24px",
+        "claude-3xl": "32px",
       },
       keyframes: {
         "accordion-down": {

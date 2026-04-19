@@ -1,7 +1,8 @@
 import React from "react"
-import { Search, Folder, Users, Plus } from "lucide-react"
+import { Search, Folder, Users, Plus, FileText, LayoutDashboard } from "lucide-react"
 import { cn } from "../lib/utils"
 import { Button } from "./ui/button"
+import { NavLink } from "react-router-dom"
 
 interface SidebarItemProps {
   title: string
@@ -12,21 +13,21 @@ interface SidebarItemProps {
 
 function SidebarItem({ title, date, icon, isActive }: SidebarItemProps) {
   return (
-    <div 
+    <div
       className={cn(
-        "flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer transition-all duration-200 group",
-        isActive ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
+        "flex items-center gap-2.5 px-2 py-1.5 rounded-claude-md cursor-pointer transition-all duration-200 group",
+        isActive ? "bg-claude-darkSurface text-claude-warmSilver" : "text-claude-stoneGray hover:bg-claude-darkSurface/50 hover:text-claude-warmSilver"
       )}
     >
       <div className={cn(
-        "w-8 h-8 rounded-md flex items-center justify-center bg-background border border-white/5",
-        isActive ? "bg-background" : "group-hover:bg-background"
+        "w-8 h-8 rounded-claude-sm flex items-center justify-center bg-claude-nearBlack border border-white/5",
+        isActive ? "bg-claude-nearBlack" : "group-hover:bg-claude-nearBlack"
       )}>
-        {icon || <Folder className="w-4 h-4 opacity-70" />}
+        {icon || <FileText className="w-4 h-4 opacity-70" />}
       </div>
       <div className="flex flex-col overflow-hidden">
-        <span className="text-[13px] font-semibold truncate leading-tight tracking-tight">{title}</span>
-        <span className="text-[9px] font-bold opacity-30 uppercase tracking-[0.05em]">{date}</span>
+        <span className="text-[13px] font-medium truncate leading-tight tracking-tight font-sans">{title}</span>
+        <span className="text-[9px] font-bold opacity-30 uppercase tracking-[0.05em] font-sans">{date}</span>
       </div>
     </div>
   )
@@ -34,52 +35,74 @@ function SidebarItem({ title, date, icon, isActive }: SidebarItemProps) {
 
 export function Sidebar() {
   return (
-    <aside className="w-64 h-screen bg-[#09090b] border-r border-white/5 flex flex-col p-3 space-y-5">
-      <div className="flex items-center gap-2 px-1">
-        <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center font-black text-primary-foreground text-sm">
-          A
+    <aside className="w-60 h-[calc(100vh-1.5rem)] m-3 rounded-claude-xl bg-claude-darkSurface border border-white/5 shadow-[0_0_0_1px_rgba(255,255,255,0.05),0_8px_32px_rgba(0,0,0,0.4)] flex flex-col p-3 space-y-6">
+      
+      <div className="flex items-center gap-2.5 px-2 mb-1">
+        <div className="w-7 h-7 rounded-claude-md bg-claude-terracotta flex items-center justify-center shadow-lg">
+          <Folder className="w-3.5 h-3.5 text-white" />
         </div>
-        <span className="font-bold text-base tracking-tighter">Apply-Ease</span>
-        <span className="text-[9px] bg-secondary/50 px-1.5 py-0.5 rounded-md text-muted-foreground/50 border border-white/5 ml-auto uppercase font-black tracking-widest">Alpha</span>
+        <span className="text-base font-medium tracking-tight text-claude-warmSilver font-serif">Apply-Ease</span>
       </div>
 
-      <div className="bg-secondary/30 p-0.5 rounded-lg flex">
-        <Button variant="secondary" className="flex-1 rounded-[6px] h-7 text-[10px] font-bold gap-1.5" size="sm">
-          <Folder className="w-3 h-3" />
-          Evaluations
-        </Button>
-        <Button variant="ghost" className="flex-1 rounded-[6px] h-7 text-[10px] font-bold gap-1.5 text-muted-foreground hover:text-foreground" size="sm">
-          <Users className="w-3 h-3" />
-          Shared
-        </Button>
+      {/* Primary Navigation */}
+      <div className="space-y-1">
+        <NavLink to="/">
+          {({ isActive }) => (
+            <Button 
+              variant={isActive ? "secondary" : "ghost"} 
+              className={cn(
+                "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
+                isActive ? "bg-claude-terracotta text-white shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+              )}
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              Evaluations
+            </Button>
+          )}
+        </NavLink>
+        <NavLink to="/resumes" target="_blank">
+          {({ isActive }) => (
+            <Button 
+              variant={isActive ? "secondary" : "ghost"} 
+              className={cn(
+                "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
+                isActive ? "bg-white/5 text-claude-warmSilver shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+              )}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Resumes
+            </Button>
+          )}
+        </NavLink>
       </div>
 
-      <div className="relative group">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/40 group-focus-within:text-primary transition-colors" />
-        <input 
-          type="text" 
-          placeholder="Search..." 
-          className="w-full bg-secondary/30 border border-white/5 rounded-lg py-1.5 pl-8 pr-3 text-[11px] font-medium placeholder:text-muted-foreground/20 focus:outline-none focus:ring-1 focus:ring-primary/30 transition-all"
+      <div className="relative group px-0.5">
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-claude-stoneGray/40 group-focus-within:text-claude-terracotta transition-colors" />
+        <input
+          type="text"
+          placeholder="Search..."
+          className="w-full bg-claude-nearBlack/50 border border-white/5 rounded-claude-lg py-1.5 pl-9 pr-3 text-[11px] font-medium placeholder:text-claude-stoneGray/20 focus:outline-none focus:ring-1 focus:ring-claude-terracotta/40 transition-all font-sans shadow-inner"
         />
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-5 custom-scrollbar pr-1">
-        <div className="space-y-1">
-          <h3 className="text-[9px] font-black text-muted-foreground/40 uppercase tracking-[0.15em] px-2 mb-2">Last 30 days</h3>
-          <SidebarItem title="Senior React Developer" date="Apr 18, 2026" isActive />
-          <SidebarItem title="Product Manager Lead" date="Apr 15, 2026" />
-        </div>
+      {/* History - Bottom Aligned */}
+      <div className="flex-1 overflow-y-auto space-y-5 custom-scrollbar pr-1 flex flex-col justify-end">
+        <div className="mt-auto space-y-5">
+          <div className="space-y-1.5">
+            <h3 className="text-[9px] font-black text-claude-stoneGray/60 uppercase tracking-[0.2em] px-2.5 font-sans">Recent</h3>
+            <SidebarItem title="Senior React Developer" date="Apr 18, 2026" isActive />
+            <SidebarItem title="Product Manager Lead" date="Apr 15, 2026" />
+          </div>
 
-        <div className="space-y-1">
-          <h3 className="text-[9px] font-black text-muted-foreground/40 uppercase tracking-[0.15em] px-2 mb-2">This Year</h3>
-          <SidebarItem title="Backend Engineer (Python)" date="Mar 7, 2026" />
-          <SidebarItem title="Frontend Architect" date="Feb 24, 2026" />
-          <SidebarItem title="Data Scientist Role" date="Feb 2, 2026" />
+          <div className="space-y-1.5">
+            <h3 className="text-[9px] font-black text-claude-stoneGray/60 uppercase tracking-[0.2em] px-2.5 font-sans">Library</h3>
+            <SidebarItem title="Backend Engineer (Python)" date="Mar 7, 2026" />
+          </div>
         </div>
       </div>
-      
+
       <div className="pt-3 border-t border-white/5">
-        <Button variant="outline" className="w-full rounded-lg gap-2 h-9 border-white/5 hover:bg-secondary/50 text-[11px] font-bold opacity-70 hover:opacity-100 transition-all">
+        <Button className="w-full rounded-claude-lg gap-2 h-9 bg-claude-terracotta hover:bg-claude-terracotta/90 text-white text-[10px] font-black uppercase tracking-widest shadow-[0_4px_12px_rgba(201,100,66,0.3)] hover:scale-[1.02] active:scale-95 transition-all">
           <Plus className="w-3.5 h-3.5" />
           New Evaluation
         </Button>
@@ -87,3 +110,6 @@ export function Sidebar() {
     </aside>
   )
 }
+
+
+
