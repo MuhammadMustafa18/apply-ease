@@ -18,35 +18,35 @@ class Basics(BaseModel):
 
 
 class Education(BaseModel):
-    title: str
-    location: str
-    subtitle: str
-    date: str
+    title: str = ""
+    location: str = ""
+    subtitle: str = ""
+    date: str = ""
     points: List[str] = []
 
 
 class Experience(BaseModel):
-    title: str
-    location: str
-    subtitle: str
-    date: str
+    title: str = ""
+    location: str = ""
+    subtitle: str = ""
+    date: str = ""
     points: List[str] = []
 
 
 class Project(BaseModel):
-    title: str
-    tech: str
-    date: str
+    title: str = ""
+    tech: str = ""
+    date: str = ""
     points: List[str] = []
 
 
 class Skill(BaseModel):
     category: str
-    items: str
+    items: List[str]
 
 
 class Resume(BaseModel):
-    basics: Basics
+    basics: Basics = Field(default_factory=Basics)
     education: List[Education] = []
     experience: List[Experience] = []
     projects: List[Project] = []
@@ -89,18 +89,22 @@ def call_llm_for_parsing(text: str) -> dict:
     prompt = f"""
     Extract resume into structured format.
 
-    Rules:
-    - No LaTeX
-    - Keep bullet points concise (1 line)
-    - Preserve metrics (%, numbers)
-    - Fill missing fields with empty strings
-    - Return structured data
-    If a field is not present in the resume:
-    - return empty string ""
-    - or empty list []
-    - DO NOT guess or fabricate information
+    Definitions:
+    - Education/Experience 'title': The degree or job role.
+    - Education/Experience 'subtitle': The university or company name.
+    - Education/Experience 'location': The city/state or 'Remote'.
+    - Education/Experience 'date': The timeline (e.g. 'Aug 2023 – Present').
+    - Project 'tech': Comma-separated list of technologies used.
 
-    Resume:
+    Rules:
+    - No LaTeX, NO double asterisks for bolding.
+    - Keep bullet points concise (1 line).
+    - Preserve metrics (%, numbers).
+    - Fill ALL object properties. If data is missing, use "".
+    - Return structured data.
+    - For 'skills', 'items' MUST be a List[str].
+
+    Resume Content:
     {text}
     """
 
@@ -111,7 +115,7 @@ def call_llm_for_parsing(text: str) -> dict:
         print("LLM parsing failed:", e)
 
         # fallback minimal structure
-        return Resume().model_dump()
+        return Resume(basics=Basics()).model_dump()
 
 
 # -------------------- MAIN PARSER --------------------

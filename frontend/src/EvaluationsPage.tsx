@@ -9,7 +9,7 @@ export function EvaluationsPage() {
   const handleEvaluate = async (cv: string, jd: string) => {
     setIsLoading(true)
     try {
-      const response = await fetch("http://localhost:8000/evaluate", {
+      const response = await fetch("http://127.0.0.1:8000/evaluate", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -28,8 +28,9 @@ export function EvaluationsPage() {
       setResult(data)
     } catch (error) {
       console.error("Error evaluating:", error)
-      alert("Failed to connect to backend. Make sure it is running on http://localhost:8000")
+      alert("Failed to connect to backend. Make sure it is running on http://127.0.0.1:8000")
     } finally {
+
       setIsLoading(false)
     }
   }

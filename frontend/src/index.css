@@ -1,60 +1,52 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
 
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 40 4% 8%; /* #141413 approx */
-    --foreground: 45 10% 80%; /* #b0aea5 approx */
-
-    --card: 40 4% 12%; /* #30302e approx */
-    --card-foreground: 45 10% 80%;
-
+    --background: 40 4% 8%;
+    --foreground: 45 10% 98%;
+    --card: 40 4% 12%;
+    --card-foreground: 45 10% 98%;
     --popover: 40 4% 8%;
-    --popover-foreground: 45 10% 80%;
-
-    --primary: 15 55% 52%; /* #c96442 terracotta */
-    --primary-foreground: 45 10% 98%;
-
-    --secondary: 40 4% 18%; /* Darker charcoal */
+    --popover-foreground: 45 10% 98%;
+    --primary: 0 0% 100%;
+    --primary-foreground: 45 10% 10%;
+    --secondary: 40 4% 18%;
     --secondary-foreground: 45 10% 98%;
-
     --muted: 40 4% 18%;
-    --muted-foreground: 40 4% 50%;
-
+    --muted-foreground: 40 4% 70%;
     --accent: 40 4% 18%;
     --accent-foreground: 45 10% 98%;
-
     --destructive: 0 56% 45%;
     --destructive-foreground: 0 0% 98%;
-
     --border: 40 4% 18%;
     --input: 40 4% 18%;
-    --ring: 15 55% 52%;
-
+    --ring: 0 0% 100%;
     --radius: 0.75rem;
   }
 
-}
 
-@layer base {
   * {
     @apply border-border;
     font-family: 'Inter', system-ui, sans-serif;
   }
+  
   body {
     @apply bg-background text-foreground antialiased;
     letter-spacing: -0.01em;
   }
+  
   h1, h2, h3, h4, h5, h6 {
     @apply tracking-tight font-medium;
     font-family: 'Georgia', 'Times New Roman', serif;
   }
-  
+}
+
+@layer utilities {
   .font-serif {
     font-family: 'Georgia', 'Times New Roman', serif;
   }
@@ -63,41 +55,41 @@
     font-family: 'Inter', system-ui, sans-serif;
   }
 
-}
+  .dot-grid {
+    background-image: radial-gradient(circle, #27272a 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
 
-.dot-grid {
-  background-image: radial-gradient(circle, #27272a 1px, transparent 1px);
-  background-size: 24px 24px;
-}
+  .glass-card {
+    @apply bg-card/50 backdrop-blur-md border border-white/5 shadow-2xl;
+  }
 
-.glass-card {
-  @apply bg-card/50 backdrop-blur-md border border-white/5 shadow-2xl;
-}
+  .stitch-input-container {
+    @apply bg-[#121212] border border-white/5 rounded-2xl shadow-2xl;
+  }
 
-.stitch-input-container {
-  @apply bg-[#121212] border border-white/5 rounded-2xl shadow-2xl;
-}
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 5px;
+  }
 
-.custom-scrollbar::-webkit-scrollbar {
-  width: 5px;
-}
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
 
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    @apply bg-white/5 rounded-full;
+  }
 
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  @apply bg-white/5 rounded-full;
-}
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    @apply bg-white/10;
+  }
 
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  @apply bg-white/10;
-}
-
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 }

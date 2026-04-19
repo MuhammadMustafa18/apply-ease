@@ -24,6 +24,7 @@ def init_db():
             content TEXT,  -- JSON string
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             base_resume_id INTEGER,
+            default_resume BOOLEAN DEFAULT 0,
             FOREIGN KEY (base_resume_id) REFERENCES resumes(id)
         )
     """)
@@ -51,14 +52,14 @@ def init_db():
 
 # --- helper functions (useful for your flow) ---
 
-def insert_resume(name, content_json, base_resume_id=None):
+def insert_resume(name, content_json, base_resume_id=None, is_default=False):
     conn = get_connection()
     c = conn.cursor()
 
     c.execute("""
-        INSERT INTO resumes (name, content, base_resume_id)
-        VALUES (?, ?, ?)
-    """, (name, content_json, base_resume_id))
+        INSERT INTO resumes (name, content, base_resume_id, default_resume)
+        VALUES (?, ?, ?, ?)
+    """, (name, content_json, base_resume_id, 1 if is_default else 0))
 
     conn.commit()
     resume_id = c.lastrowid

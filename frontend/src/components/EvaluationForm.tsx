@@ -72,7 +72,7 @@ export function EvaluationForm({ onSubmit, isLoading }: EvaluationFormProps) {
                   "h-10 w-10 rounded-claude-lg transition-all duration-300 shadow-xl",
                   isLoading || !cv || !jd 
                     ? "bg-claude-darkSurface text-claude-stoneGray opacity-30 cursor-not-allowed" 
-                    : "bg-claude-terracotta text-white hover:bg-claude-terracotta/90 hover:scale-105 active:scale-95"
+                    : "bg-claude-terracotta text-claude-nearBlack hover:bg-claude-terracotta/90 hover:scale-105 active:scale-95"
                 )}
                 disabled={isLoading || !cv || !jd}
              >

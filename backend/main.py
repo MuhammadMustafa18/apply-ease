@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from resume_parser import parse_resume
 from fastapi import Form, UploadFile, File
 import os
+import shutil
 from pathlib import Path
 
 # Load .env from root
