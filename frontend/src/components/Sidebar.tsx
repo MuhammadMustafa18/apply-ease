@@ -49,10 +49,10 @@ export function Sidebar() {
         <NavLink to="/">
           {({ isActive }) => (
             <Button 
-              variant={isActive ? "secondary" : "ghost"} 
+              variant="ghost" 
               className={cn(
                 "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
-                isActive ? "bg-claude-terracotta text-white shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+                isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
               )}
             >
               <LayoutDashboard className="w-3.5 h-3.5" />
@@ -63,10 +63,10 @@ export function Sidebar() {
         <NavLink to="/resumes" target="_blank">
           {({ isActive }) => (
             <Button 
-              variant={isActive ? "secondary" : "ghost"} 
+              variant="ghost" 
               className={cn(
                 "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
-                isActive ? "bg-white/5 text-claude-warmSilver shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+                isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
               )}
             >
               <FileText className="w-3.5 h-3.5" />
@@ -77,10 +77,10 @@ export function Sidebar() {
         <NavLink to="/profile">
           {({ isActive }) => (
             <Button 
-              variant={isActive ? "secondary" : "ghost"} 
+              variant="ghost" 
               className={cn(
                 "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
-                isActive ? "bg-white/5 text-claude-warmSilver shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+                isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
               )}
             >
               <User className="w-3.5 h-3.5" />

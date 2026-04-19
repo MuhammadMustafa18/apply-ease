@@ -16,6 +16,7 @@ class CareerState(TypedDict):
     suggested_resumes: Optional[list] # Initial shortlist of IDs
     attempts: Optional[List[dict]]     # List of all evaluations tried
     winner_name: Optional[str]        # Name of the best resume found
+    generated_cv: Optional[dict]      # Synthesized structured ATS resume if all < 4.0
 
 def score_to_grade(score: float) -> str:
     if score >= 4.5: return "A+"
@@ -84,7 +85,8 @@ def evaluate_job(state: CareerState) -> dict:
         "name": "Initial Resume",
         "score": result['score'],
         "grade": result['grade'],
-        "summary": result['summary']
+        "summary": result['summary'],
+        "criteria": result['criteria']
     }
 
     return {
@@ -99,7 +101,7 @@ def evaluate_job(state: CareerState) -> dict:
 def shortlist_alternates(state: CareerState) -> dict:
     from db import get_all_resumes
     
-    if state.get("evaluation_score", 0) >= 4.8:
+    if state.get("evaluation_score", 0) >= 4.0:
         return {"suggested_resumes": []}
 
     try:
@@ -162,7 +164,8 @@ def optimize_matching(state: CareerState) -> dict:
             "name": cand['name'],
             "score": eval_res['score'],
             "grade": eval_res['grade'],
-            "summary": eval_res['summary']
+            "summary": eval_res['summary'],
+            "criteria": eval_res.get('criteria', [])
         }
         all_attempts.append(attempt)
         
@@ -175,6 +178,11 @@ def optimize_matching(state: CareerState) -> dict:
                 "evaluation_criteria": eval_res['criteria'],
                 "winner_name": cand['name']
             }
+            
+            # Auto-Stop Strategy: If we found a Strong Match, stop testing remaining variants
+            if best_score >= 4.0:
+                print(f"Early exit: {cand['name']} achieved a {best_score}/5.0 score.")
+                break
 
     # Strategic Advice based on the BEST score found
     advice = "Below 2.5 → Job hi suitable nahi, leave it"
@@ -189,14 +197,76 @@ def optimize_matching(state: CareerState) -> dict:
         "evaluation_advice": advice
     }
 
+def synthesize_resume(state: CareerState) -> dict:
+    """Fallback node to aggressively synthesize a perfect ATS CV if nothing scored >= 4.0."""
+    from resume_parser import Resume
+    from langchain_groq import ChatGroq
+    from pathlib import Path
+    
+    # 1. Load ground truth
+    profile_path = Path(__file__).parent.parent / "data" / "profile.md"
+    profile_content = profile_path.read_text(encoding='utf-8') if profile_path.exists() else "No master profile provided."
+    
+    # 2. Extract variants' texts
+    from db import get_resume
+    variant_texts = []
+    candidates = state.get("suggested_resumes", [])
+    for cand in candidates:
+        row = get_resume(cand['id'])
+        if row: variant_texts.append(f"--- Variant: {cand['name']} ---\n{row['content']}")
+        
+    variants_joined = "\n".join(variant_texts)
+    
+    # 3. Create synthesis prompt
+    llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0.2)
+    structured_llm = llm.with_structured_output(Resume)
+    
+    prompt = f"""You are an elite ATS resume writer and engineering career coach.
+The candidate applied for a job but their existing resumes scored poorly (< 4.0).
+You MUST synthesize a completely new, hyper-optimized resume that achieves a perfect 5.0 score for THIS specific Job Description.
+
+Job Description:
+{state['job_description']}
+
+Master Career Profile (Ground Truth):
+{profile_content}
+
+Existing Resume Context (for framing experiences):
+--- Default Resume ---
+{state.get('cv_content', '')}
+{variants_joined}
+
+Rules:
+1. Merge the absolute best bullet points, tech stack inclusions, and project framing from the Profile and existing Resumes.
+2. Tailor every point specifically to hit keywords present in the JD.
+3. Keep bullet points concise (1 line) and highly metric-driven.
+4. Fill ALL object properties. If data is missing, use "".
+5. Output strict JSON matching the schema precisely.
+6. The format must match the input format of the Resume.
+"""
+    try:
+        result = structured_llm.invoke(prompt)
+        return {"generated_cv": result.model_dump()}
+    except Exception as e:
+        print(f"Error in synthesize_resume: {e}")
+        return {"generated_cv": None}
+
+def should_synthesize(state: CareerState) -> str:
+    """Conditional edge deciding if we need synthetic generation."""
+    if state.get("evaluation_score", 0) < 4.0:
+        return "synthesize"
+    return END
+
 # Build graph
 builder = StateGraph(CareerState)
 builder.add_node("evaluate", evaluate_job)
 builder.add_node("shortlist", shortlist_alternates)
 builder.add_node("optimize", optimize_matching)
+builder.add_node("synthesize", synthesize_resume)
 
 builder.set_entry_point("evaluate")
 builder.add_edge("evaluate", "shortlist")
 builder.add_edge("shortlist", "optimize")
-builder.add_edge("optimize", END)
+builder.add_conditional_edges("optimize", should_synthesize)
+builder.add_edge("synthesize", END)
 graph = builder.compile()
