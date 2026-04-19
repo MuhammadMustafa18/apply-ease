@@ -1,6 +1,6 @@
 import { Card } from "./ui/card"
 import { Badge } from "./ui/badge"
-import { CheckCircle2, Trophy, Target } from "lucide-react"
+import { CheckCircle2, Trophy, Target, FileText } from "lucide-react"
 import { motion } from "framer-motion"
 
 interface ResultCriteria {
@@ -15,6 +15,8 @@ interface ResultData {
   evaluation_grade: string
   evaluation_summary: string
   evaluation_criteria?: ResultCriteria[]
+  evaluation_advice?: string
+  suggested_resumes?: { id: number; name: string }[]
 }
 
 interface ResultViewProps {
@@ -70,11 +72,16 @@ export function ResultView({ data }: ResultViewProps) {
             <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
               <div className="space-y-2">
                 <h3 className="text-4xl font-medium tracking-tight text-claude-warmSilver font-serif">Assessment Result</h3>
-                <div className="flex items-center gap-2.5 text-claude-stoneGray text-xs font-sans">
+                <div className="flex flex-wrap items-center gap-2.5 text-claude-stoneGray text-xs font-sans">
                   <div className="flex items-center gap-1 bg-claude-nearBlack px-2 py-0.5 rounded border border-white/5">
                     <Target className="w-3 h-3 text-claude-terracotta/70" />
                     <span className="font-bold tracking-tight">AI ANALYZED</span>
                   </div>
+                  {data.evaluation_advice && (
+                    <div className="flex items-center gap-1 bg-claude-terracotta/10 px-2 py-0.5 rounded border border-claude-terracotta/20 text-claude-terracotta">
+                      <span className="font-bold tracking-tight uppercase text-[9px]">Strategy: {data.evaluation_advice.split("→")[1] || data.evaluation_advice}</span>
+                    </div>
+                  )}
                 </div>
               </div>
               <Badge className="bg-claude-terracotta text-white text-[12px] font-black px-5 py-2 rounded-claude-lg shadow-xl uppercase tracking-widest border-none">
@@ -138,6 +145,25 @@ export function ResultView({ data }: ResultViewProps) {
                   <span className="text-[12px] font-black uppercase tracking-widest text-claude-oliveGray font-sans">Verified Skills</span>
                </div>
             </div>
+
+            {data.suggested_resumes && data.suggested_resumes.length > 0 && (
+              <div className="pt-8 border-t border-white/5 space-y-4">
+                <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-claude-terracotta font-sans flex items-center gap-2">
+                  <div className="w-4 h-[1px] bg-claude-terracotta/30" /> Recommended Alternates
+                </h4>
+                <div className="flex flex-wrap gap-3">
+                  {data.suggested_resumes.map((res, i) => (
+                    <div 
+                      key={res.id} 
+                      className="px-4 py-2 rounded-claude-lg bg-claude-nearBlack border border-white/5 flex items-center gap-2 group hover:border-claude-terracotta/40 transition-all cursor-default"
+                    >
+                      <FileText className="w-3 h-3 text-claude-stoneGray group-hover:text-claude-terracotta transition-colors" />
+                      <span className="text-xs font-medium text-claude-warmSilver">{res.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </Card>
