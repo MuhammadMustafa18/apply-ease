@@ -46,6 +46,7 @@ class Skill(BaseModel):
 
 
 class Resume(BaseModel):
+    name: str = ""
     basics: Basics = Field(default_factory=Basics)
     education: List[Education] = []
     experience: List[Experience] = []
@@ -90,6 +91,7 @@ def call_llm_for_parsing(text: str) -> dict:
     Extract resume into structured format.
 
     Definitions:
+    - 'name': A concise professional title for this resume. DO NOT include the candidate's name. Identify the primary focus (e.g., 'AI Engineer', 'Data Scientist'). If there is a dominant niche framework or language, include it (e.g., 'Web Developer (Next.js)', 'Backend Engineer (Python/FastAPI)').
     - Education/Experience 'title': The degree or job role.
     - Education/Experience 'subtitle': The university or company name.
     - Education/Experience 'location': The city/state or 'Remote'.

@@ -44,8 +44,6 @@ def evaluate(req: EvaluateRequest):
         "cv_content": req.cv_content
     }
     result = graph.invoke(state)
-    # Save to tracker
-    # save_application(result)
     return result
 
 @app.post("/parse-resume-text")
@@ -56,23 +54,62 @@ async def parse_resume_text(text: str = Form(...)):
         "data": result
     }
 
-
-# -----------------------------
-# 2. FILE UPLOAD (PDF/DOCX)
-# -----------------------------
 @app.post("/parse-resume-file")
 async def parse_resume_file(file: UploadFile = File(...)):
     file_location = f"uploads/{file.filename}"
-
     os.makedirs("uploads", exist_ok=True)
-
     with open(file_location, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
-
     result = parse_resume(file_path=file_location)
-
     return {
         "status": "success",
         "filename": file.filename,
         "data": result
+    }
+
+@app.post("/resumes")
+async def save_resume(data: dict):
+    from db import insert_resume
+    import json
+    resume_name = data.get("name") or "Professional Resume"
+    resume_id = insert_resume(
+        name=resume_name,
+        content_json=json.dumps(data)
+    )
+    return {
+        "status": "success",
+        "id": resume_id,
+        "name": resume_name
+    }
+
+@app.get("/resumes")
+async def get_resumes():
+    from db import get_all_resumes
+    rows = get_all_resumes()
+    return [{
+        "id": r["id"],
+        "name": r["name"],
+        "content": r["content"],
+        "created_at": r["created_at"],
+        "default": bool(r["default_resume"])
+    } for r in rows]
+
+@app.post("/resumes/{resume_id}/set-default")
+async def set_default(resume_id: int):
+    from db import set_default_resume
+    set_default_resume(resume_id)
+    return {"status": "success"}
+
+@app.get("/resumes/default")
+async def get_default():
+    from db import get_default_resume
+    row = get_default_resume()
+    if not row:
+        return {"status": "error", "message": "No default resume set."}
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "content": row["content"],
+        "created_at": row["created_at"],
+        "default": True
     }

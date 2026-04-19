@@ -3,10 +3,18 @@ import { Badge } from "./ui/badge"
 import { CheckCircle2, Trophy, Target } from "lucide-react"
 import { motion } from "framer-motion"
 
+interface ResultCriteria {
+  name: string
+  weight: number
+  score: number
+  reason: string
+}
+
 interface ResultData {
   evaluation_score: number
   evaluation_grade: string
   evaluation_summary: string
+  evaluation_criteria?: ResultCriteria[]
 }
 
 interface ResultViewProps {
@@ -87,6 +95,38 @@ export function ResultView({ data }: ResultViewProps) {
                 </p>
               </div>
             </div>
+
+            {data.evaluation_criteria && data.evaluation_criteria.length > 0 && (
+              <div className="space-y-6 pt-2">
+                <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-claude-stoneGray opacity-50 font-sans flex items-center gap-2">
+                   Detailed Analysis
+                </h4>
+                <div className="grid grid-cols-1 gap-4">
+                  {data.evaluation_criteria.map((c, i) => (
+                    <div key={i} className="bg-white/[0.02] border border-white/5 p-5 rounded-claude-lg space-y-3 hover:bg-white/[0.04] transition-all">
+                      <div className="flex justify-between items-start">
+                        <div className="space-y-1">
+                          <p className="text-xs font-bold text-claude-warmSilver uppercase tracking-tight">{c.name}</p>
+                          <p className="text-[10px] text-claude-stoneGray leading-relaxed">{c.reason}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[14px] font-black text-claude-terracotta">{c.score.toFixed(1)}<span className="text-[9px] opacity-30">/5.0</span></p>
+                          <p className="text-[8px] text-claude-stoneGray uppercase font-bold tracking-widest mt-0.5">Weight: {c.weight}%</p>
+                        </div>
+                      </div>
+                      <div className="h-1 bg-claude-nearBlack rounded-full overflow-hidden">
+                        <motion.div 
+                          initial={{ width: 0 }}
+                          animate={{ width: `${(c.score/5) * 100}%` }}
+                          transition={{ duration: 1.5, delay: 0.5 + i*0.1 }}
+                          className="h-full bg-claude-terracotta/40 rounded-full"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             
             <div className="flex items-center gap-10 pt-2 border-t border-white/5 pt-8">
                <div className="flex items-center gap-3">

@@ -56,15 +56,57 @@ def insert_resume(name, content_json, base_resume_id=None, is_default=False):
     conn = get_connection()
     c = conn.cursor()
 
+    # Check if this is the first resume
+    c.execute("SELECT COUNT(*) FROM resumes")
+    count = c.fetchone()[0]
+    
+    # Auto-set as default if it's the first one
+    actual_default = 1 if (is_default or count == 0) else 0
+
     c.execute("""
         INSERT INTO resumes (name, content, base_resume_id, default_resume)
         VALUES (?, ?, ?, ?)
-    """, (name, content_json, base_resume_id, 1 if is_default else 0))
+    """, (name, content_json, base_resume_id, actual_default))
 
     conn.commit()
     resume_id = c.lastrowid
     conn.close()
     return resume_id
+
+
+def get_all_resumes():
+    conn = get_connection()
+    c = conn.cursor()
+    c.execute("SELECT * FROM resumes ORDER BY created_at DESC")
+    rows = c.fetchall()
+    conn.close()
+    return rows
+
+
+def set_default_resume(resume_id):
+    conn = get_connection()
+    c = conn.cursor()
+    try:
+        # Reset all
+        c.execute("UPDATE resumes SET default_resume = 0")
+        # Set new default
+        c.execute("UPDATE resumes SET default_resume = 1 WHERE id = ?", (resume_id,))
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        raise e
+    finally:
+        conn.close()
+
+
+def get_default_resume():
+    conn = get_connection()
+    c = conn.cursor()
+    # Get the one marked default_resume = 1
+    c.execute("SELECT * FROM resumes WHERE default_resume = 1 LIMIT 1")
+    row = c.fetchone()
+    conn.close()
+    return row
 
 
 def insert_application(company, role, job_description,

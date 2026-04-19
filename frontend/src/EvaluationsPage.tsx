@@ -5,6 +5,25 @@ import { ResultView } from "./components/ResultView"
 export function EvaluationsPage() {
   const [result, setResult] = React.useState<any>(null)
   const [isLoading, setIsLoading] = React.useState(false)
+  const [defaultResume, setDefaultResume] = React.useState<any>(null)
+  const [isFetchingDefault, setIsFetchingDefault] = React.useState(true)
+
+  React.useEffect(() => {
+    const fetchDefault = async () => {
+      try {
+        const response = await fetch("http://127.0.0.1:8000/resumes/default")
+        const data = await response.json()
+        if (data.status !== "error") {
+          setDefaultResume(data)
+        }
+      } catch (err) {
+        console.error("Error fetching default resume:", err)
+      } finally {
+        setIsFetchingDefault(false)
+      }
+    }
+    fetchDefault()
+  }, [])
 
   const handleEvaluate = async (cv: string, jd: string) => {
     setIsLoading(true)
@@ -30,7 +49,6 @@ export function EvaluationsPage() {
       console.error("Error evaluating:", error)
       alert("Failed to connect to backend. Make sure it is running on http://127.0.0.1:8000")
     } finally {
-
       setIsLoading(false)
     }
   }
@@ -53,7 +71,12 @@ export function EvaluationsPage() {
 
       {/* Core App Area */}
       <div className="w-full space-y-20 flex flex-col items-center">
-        <EvaluationForm onSubmit={handleEvaluate} isLoading={isLoading} />
+        <EvaluationForm 
+          onSubmit={handleEvaluate} 
+          isLoading={isLoading} 
+          defaultResume={defaultResume}
+          isFetchingDefault={isFetchingDefault}
+        />
         
         {result && (
           <div className="w-full max-w-3xl animate-in fade-in zoom-in-95 slide-in-from-bottom-12 duration-1000">
