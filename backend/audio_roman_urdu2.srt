@@ -1,0 +1,19 @@
+1
+00:00:00,000 --> 00:00:09,300
+Aaj hai Day 4 of AI Engineering and main apne Resume Analyzer Project me
+
+2
+00:00:09,300 --> 00:00:14,900
+Gmail ka MCP Server implement karoonga aur Firecrawl bhi implement karoonga for Gmail ka MCP
+
+3
+00:00:14,900 --> 00:00:20,000
+Pehle maine Google Cloud Console pe jaake steps follow kiye aur mere paas credentials aa gaye
+
+4
+00:00:20,000 --> 00:00:36,460
+Maine dono talkedNotial update kiye
+
+5
+00:00:36,460 --> 00:00:55,840
+Pehle maine is workflow ko test kiya tha aur usme jo issues aaye unko resolve kiya aur phir maine ek new yuva banaya for old workflow me evaluation metrics aur alternative images ke liye

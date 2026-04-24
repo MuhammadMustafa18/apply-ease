@@ -5,6 +5,7 @@ import os
 import json
 import re
 
+
 class CareerState(TypedDict):
     job_description: str
     cv_content: Optional[str]

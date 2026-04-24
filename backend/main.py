@@ -7,6 +7,9 @@ from fastapi import Form, UploadFile, File
 import os
 import shutil
 from pathlib import Path
+from gmail_fetch import fetch_jd_from_gmail
+from direct_gmail import fetch_latest_email      # new function for indeed-filtered email
+from indeed_extract import extract_indeed_url, scrape_job_description
 
 # Load .env from root
 env_path = Path(__file__).parent.parent / ".env"
@@ -36,6 +39,63 @@ def read_root():
 @app.on_event("startup")
 def startup():
     init_db()
+
+@app.post("/evaluate-from-indeed")
+async def evaluate_from_indeed(query: str = "subject:(job OR internship) from:indeed"):
+    from db import get_default_resume
+    
+    # 1. Fetch latest email from Indeed
+    email = fetch_latest_email(query=query)
+    if not email:
+        return {"status": "error", "message": "No job/internship email found from Indeed."}
+    
+    # 2. Extract Indeed job URL using LLM
+    indeed_url = extract_indeed_url(email['body'])
+    if not indeed_url:
+        return {"status": "error", "message": "Could not find Indeed job link in email."}
+    
+    # 3. Scrape JD with Firecrawl
+    jd_content = scrape_job_description(indeed_url)
+    if not jd_content:
+        return {"status": "error", "message": "Failed to scrape job description from Indeed."}
+    
+    # 4. Get default resume
+    row = get_default_resume()
+    if not row:
+        return {"status": "error", "message": "No default resume set."}
+    
+    # 5. Evaluate using existing graph
+    state = {
+        "job_description": jd_content,
+        "cv_content": row["content"]
+    }
+    result = graph.invoke(state)
+    
+    # 6. Add metadata
+    result["indeed_url"] = indeed_url
+    result["email_subject"] = email['subject']
+    result["email_sender"] = email['sender']
+    result["email_date"] = email['date']
+    
+    return result
+
+@app.post("/evaluate-from-gmail")
+def evaluate_from_gmail():
+    from db import get_default_resume
+    import json
+
+    jd = fetch_jd_from_gmail(query="subject:job")
+
+    row = get_default_resume()
+    if not row:
+        return {"status": "error", "message": "No default resume set."}
+
+    state = {
+        "job_description": jd,
+        "cv_content": row["content"]
+    }
+    result = graph.invoke(state)
+    return result
 
 @app.post("/evaluate")
 def evaluate(req: EvaluateRequest):

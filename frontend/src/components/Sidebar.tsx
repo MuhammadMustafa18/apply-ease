@@ -36,7 +36,7 @@ function SidebarItem({ title, date, icon, isActive }: SidebarItemProps) {
 export function Sidebar() {
   return (
     <aside className="w-60 h-[calc(100vh-1.5rem)] m-3 rounded-claude-xl bg-claude-darkSurface border border-white/5 shadow-[0_0_0_1px_rgba(255,255,255,0.05),0_8px_32px_rgba(0,0,0,0.4)] flex flex-col p-3 space-y-6">
-      
+
       <div className="flex items-center gap-2.5 px-2 mb-1">
         <div className="w-7 h-7 rounded-claude-md bg-claude-terracotta flex items-center justify-center shadow-lg">
           <Folder className="w-3.5 h-3.5 text-white" />
@@ -48,8 +48,8 @@ export function Sidebar() {
       <div className="space-y-1">
         <NavLink to="/">
           {({ isActive }) => (
-            <Button 
-              variant="ghost" 
+            <Button
+              variant="ghost"
               className={cn(
                 "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
                 isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
@@ -62,8 +62,8 @@ export function Sidebar() {
         </NavLink>
         <NavLink to="/resumes" target="_blank">
           {({ isActive }) => (
-            <Button 
-              variant="ghost" 
+            <Button
+              variant="ghost"
               className={cn(
                 "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
                 isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
@@ -76,8 +76,8 @@ export function Sidebar() {
         </NavLink>
         <NavLink to="/profile">
           {({ isActive }) => (
-            <Button 
-              variant="ghost" 
+            <Button
+              variant="ghost"
               className={cn(
                 "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
                 isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
@@ -85,6 +85,34 @@ export function Sidebar() {
             >
               <User className="w-3.5 h-3.5" />
               profile.md
+            </Button>
+          )}
+        </NavLink>
+        <NavLink to="/gmail-evaluate">
+          {({ isActive }) => (
+            <Button
+              variant="ghost"
+              className={cn(
+                "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
+                isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+              )}
+            >
+              <User className="w-3.5 h-3.5" />
+              Gmail Evaluate
+            </Button>
+          )}
+        </NavLink>
+        <NavLink to="/indeed-evaluate">
+          {({ isActive }) => (
+            <Button
+              variant="ghost"
+              className={cn(
+                "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
+                isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+              )}
+            >
+              <User className="w-3.5 h-3.5" />
+              Indeed Evaluate
             </Button>
           )}
         </NavLink>

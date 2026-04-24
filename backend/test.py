@@ -39,7 +39,6 @@ def transcribe(audio_path: str, client: Groq) -> list:
             model=WHISPER_MODEL,
             response_format="verbose_json",
             timestamp_granularities=["segment"],
-            language="ur",
         )
 
     # Normalize — Groq returns dicts, not objects
@@ -61,12 +60,15 @@ def to_roman_urdu_batch(segments: list, client: Groq) -> list[str]:
         f"{i+1}. {seg['text'].strip()}" for i, seg in enumerate(segments)
     )
 
-    prompt = f"""You are a Roman Urdu transliterator. Convert the following Urdu/Hindi subtitle lines to natural Roman Urdu (as spoken/written casually in Pakistan).
+    prompt = f"""You are a Hinglish subtitle writer. Convert the following subtitle lines to natural Hinglish — the casual mixed Hindi/Urdu + English style that Pakistani/Indian YouTubers use (Roman script only, no Urdu/Devanagari script).
 
 Rules:
-- Keep the same meaning, do NOT translate to English
+- Write exactly how people speak casually — mix Roman Urdu/Hindi with English naturally
+- Do NOT write in pure Urdu script or pure English
+- Keep the same meaning
 - One output line per input line, same numbering
 - No extra commentary, just the numbered lines
+- max 3 words per segment, take your time but be precise
 
 Input:
 {numbered}"""
@@ -148,7 +150,7 @@ def main():
     roman_lines = to_roman_urdu_batch(segments, client)
 
     srt_content = build_srt(segments, roman_lines)
-    output_path = Path(input_path).stem + "_roman_urdu.srt"
+    output_path = Path(input_path).stem + "_roman_urdu2.srt"
     Path(output_path).write_text(srt_content, encoding="utf-8")
 
     print(f"\n✅ Done! SRT saved to: {output_path}")

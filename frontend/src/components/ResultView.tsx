@@ -253,104 +253,6 @@ export function ResultView({ data }: ResultViewProps) {
               </div>
             )}
 
-            {data.generated_cv && (
-              <div className="pt-10 border-t border-white/5 space-y-6 mt-12 bg-claude-nearBlack/40 p-10 rounded-claude-2xl border shadow-2xl">
-                 <div className="flex items-center gap-3 border-b border-white/5 pb-6 mb-8">
-                    <div className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center animate-pulse">
-                      <Sparkles className="w-4 h-4 text-claude-nearBlack" />
-                    </div>
-                    <div>
-                       <h3 className="text-2xl font-serif text-emerald-400">AI Synthesized Resume</h3>
-                       <p className="text-[10px] font-black uppercase tracking-widest text-claude-stoneGray opacity-50">Generated specially for this role</p>
-                    </div>
-                 </div>
-
-                 <div className="space-y-12">
-                    <div className="flex flex-col md:flex-row justify-between items-start gap-8">
-                      <div className="space-y-4">
-                        <h2 className="text-5xl font-medium tracking-tight text-claude-warmSilver font-serif">
-                          {data.generated_cv.basics?.name || "Candidate Name"}
-                        </h2>
-                        <div className="flex flex-wrap items-center gap-6">
-                          {data.generated_cv.basics?.email && (
-                            <div className="flex items-center gap-2 text-claude-stoneGray text-xs font-sans">
-                              <Mail className="w-3.5 h-3.5 text-claude-terracotta/60" />
-                              {data.generated_cv.basics.email}
-                            </div>
-                          )}
-                          {data.generated_cv.basics?.phone && (
-                            <div className="flex items-center gap-2 text-claude-stoneGray text-xs font-sans">
-                              <Phone className="w-3.5 h-3.5 text-claude-terracotta/60" />
-                              {data.generated_cv.basics.phone}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-12 pt-8 border-t border-white/5">
-                      <div className="space-y-12">
-                        {data.generated_cv.experience?.length > 0 && (
-                          <Section title="Experience" icon={Briefcase}>
-                            {data.generated_cv.experience.map((exp: any, i: number) => (
-                              <div key={i} className="bg-claude-nearBlack/40 p-5 rounded-claude-xl border border-white/5">
-                                <p className="text-claude-warmSilver font-serif text-lg">{exp.title}</p>
-                                <div className="flex justify-between items-center mt-1">
-                                  <p className="text-claude-terracotta font-sans text-[10px] font-black uppercase tracking-widest">{exp.subtitle}</p>
-                                  <p className="text-claude-stoneGray text-[10px] font-sans font-bold opacity-40">{exp.date}</p>
-                                </div>
-                                {exp.points?.length > 0 && (
-                                  <ul className="mt-4 space-y-2">
-                                    {exp.points.map((p: string, j: number) => (
-                                      <li key={j} className="text-xs text-claude-stoneGray font-sans leading-relaxed list-disc list-inside marker:text-claude-terracotta/40">{p}</li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </div>
-                            ))}
-                          </Section>
-                        )}
-                      </div>
-                      <div className="space-y-12">
-                        {data.generated_cv.projects?.length > 0 && (
-                          <Section title="Projects" icon={Trophy}>
-                            {data.generated_cv.projects.map((proj: any, i: number) => (
-                              <div key={i} className="bg-claude-nearBlack/40 p-5 rounded-claude-xl border border-white/5">
-                                <p className="text-claude-warmSilver font-serif text-lg">{proj.title}</p>
-                                <div className="flex justify-between items-center mt-1">
-                                  <p className="text-claude-terracotta font-sans text-[10px] font-black uppercase tracking-widest">{proj.tech}</p>
-                                  <p className="text-claude-stoneGray text-[10px] font-sans font-bold opacity-40">{proj.date}</p>
-                                </div>
-                                {proj.points?.length > 0 && (
-                                  <ul className="mt-4 space-y-2">
-                                    {proj.points.map((p: string, j: number) => (
-                                      <li key={j} className="text-xs text-claude-stoneGray font-sans leading-relaxed list-disc list-inside marker:text-claude-terracotta/40">{p}</li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </div>
-                            ))}
-                          </Section>
-                        )}
-                        {data.generated_cv.skills?.length > 0 && (
-                          <Section title="Skills" icon={Plus}>
-                            <div className="flex flex-wrap gap-2">
-                              {data.generated_cv.skills.map((skill: any, i: number) => (
-                                <div key={i} className="px-3 py-1.5 rounded-claude-md bg-claude-nearBlack border border-white/5 flex flex-col items-center">
-                                  <span className="text-[9px] font-black uppercase text-claude-terracotta tracking-tighter opacity-70 mb-0.5">{skill.category}</span>
-                                  <span className="text-xs font-medium text-claude-warmSilver">
-                                    {Array.isArray(skill.items) ? skill.items.join(", ") : skill.items}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </Section>
-                        )}
-                      </div>
-                    </div>
-                 </div>
-              </div>
-            )}
             
             <div className="flex items-center gap-10 pt-2 border-t border-white/5 pt-8">
                <div className="flex items-center gap-3">
@@ -384,6 +286,105 @@ export function ResultView({ data }: ResultViewProps) {
           </div>
         </div>
       </Card>
+
+      {data.generated_cv && (
+        <Card className="bg-claude-darkSurface border border-white/5 p-10 rounded-claude-2xl shadow-2xl mt-8">
+           <div className="flex items-center gap-3 border-b border-white/5 pb-6 mb-8">
+              <div className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.3)]">
+                <Sparkles className="w-4 h-4 text-claude-nearBlack" />
+              </div>
+              <div className="space-y-1">
+                 <h3 className="text-3xl font-serif text-emerald-400">AI Synthesized Resume</h3>
+                 <p className="text-[11px] font-bold uppercase tracking-widest text-claude-stoneGray opacity-50">Custom-built to achieve a 5.0 score for this role</p>
+              </div>
+           </div>
+
+           <div className="space-y-12">
+              <div className="flex flex-col md:flex-row justify-between items-start gap-8">
+                <div className="space-y-4">
+                  <h2 className="text-5xl font-medium tracking-tight text-claude-warmSilver font-serif">
+                    {data.generated_cv.basics?.name || "Candidate Name"}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-6">
+                    {data.generated_cv.basics?.email && (
+                      <div className="flex items-center gap-2 text-claude-stoneGray text-xs font-sans">
+                        <Mail className="w-3.5 h-3.5 text-claude-terracotta/60" />
+                        {data.generated_cv.basics.email}
+                      </div>
+                    )}
+                    {data.generated_cv.basics?.phone && (
+                      <div className="flex items-center gap-2 text-claude-stoneGray text-xs font-sans">
+                        <Phone className="w-3.5 h-3.5 text-claude-terracotta/60" />
+                        {data.generated_cv.basics.phone}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-12 pt-8 border-t border-white/5">
+                <div className="space-y-12">
+                  {data.generated_cv.experience?.length > 0 && (
+                    <Section title="Experience" icon={Briefcase}>
+                      {data.generated_cv.experience.map((exp: any, i: number) => (
+                        <div key={i} className="bg-claude-nearBlack/40 p-5 rounded-claude-xl border border-white/5">
+                          <p className="text-claude-warmSilver font-serif text-lg">{exp.title}</p>
+                          <div className="flex justify-between items-center mt-1">
+                            <p className="text-claude-terracotta font-sans text-[10px] font-black uppercase tracking-widest">{exp.subtitle}</p>
+                            <p className="text-claude-stoneGray text-[10px] font-sans font-bold opacity-40">{exp.date}</p>
+                          </div>
+                          {exp.points?.length > 0 && (
+                            <ul className="mt-4 space-y-2">
+                              {exp.points.map((p: string, j: number) => (
+                                <li key={j} className="text-xs text-claude-stoneGray font-sans leading-relaxed list-disc list-inside marker:text-claude-terracotta/40">{p}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+                    </Section>
+                  )}
+                </div>
+                <div className="space-y-12">
+                  {data.generated_cv.projects?.length > 0 && (
+                    <Section title="Projects" icon={Trophy}>
+                      {data.generated_cv.projects.map((proj: any, i: number) => (
+                        <div key={i} className="bg-claude-nearBlack/40 p-5 rounded-claude-xl border border-white/5">
+                          <p className="text-claude-warmSilver font-serif text-lg">{proj.title}</p>
+                          <div className="flex justify-between items-center mt-1">
+                            <p className="text-claude-terracotta font-sans text-[10px] font-black uppercase tracking-widest">{proj.tech}</p>
+                            <p className="text-claude-stoneGray text-[10px] font-sans font-bold opacity-40">{proj.date}</p>
+                          </div>
+                          {proj.points?.length > 0 && (
+                            <ul className="mt-4 space-y-2">
+                              {proj.points.map((p: string, j: number) => (
+                                <li key={j} className="text-xs text-claude-stoneGray font-sans leading-relaxed list-disc list-inside marker:text-claude-terracotta/40">{p}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+                    </Section>
+                  )}
+                  {data.generated_cv.skills?.length > 0 && (
+                    <Section title="Skills" icon={Plus}>
+                      <div className="flex flex-wrap gap-2">
+                        {data.generated_cv.skills.map((skill: any, i: number) => (
+                          <div key={i} className="px-3 py-1.5 rounded-claude-md bg-claude-nearBlack border border-white/5 flex flex-col items-center">
+                            <span className="text-[9px] font-black uppercase text-claude-terracotta tracking-tighter opacity-70 mb-0.5">{skill.category}</span>
+                            <span className="text-xs font-medium text-claude-warmSilver">
+                              {Array.isArray(skill.items) ? skill.items.join(", ") : skill.items}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </Section>
+                  )}
+                </div>
+              </div>
+           </div>
+        </Card>
+      )}
 
     </motion.div>
   )
