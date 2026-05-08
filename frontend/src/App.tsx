@@ -4,6 +4,7 @@ import { Sidebar } from "./components/Sidebar"
 import { EvaluationsPage } from "./EvaluationsPage"
 import { ResumesPage } from "./ResumesPage"
 import { ProfilePage } from "./ProfilePage"
+import ApplicationsPage from "./ApplicationsPage"
 import GmailEvaluationPage from "./components/GmailEvaluationPage";
 import IndeedEvaluationPage from "./components/IndeedEvaluationPage";
 
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/" element={<EvaluationsPage />} />
           <Route path="/resumes" element={<ResumesPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/applications" element={<ApplicationsPage />} />
           <Route path="/gmail-evaluate" element={<GmailEvaluationPage />} />
           <Route path="/indeed-evaluate" element={<IndeedEvaluationPage />} />
 

@@ -8,3 +8,24 @@ node_modules/
 dist/
 .DS_Store
 *.log
+
+# OAuth tokens and credentials
+*.pickle
+*.pkl
+token.pickle
+
+# Indeed session data (contains cookies)
+data/indeed_sessions/
+backend/data/
+backend/data/*.db
+backend/data/*.sqlite
+
+# OMC internal state
+.omc/
+backend/.omc/
+frontend/.omc/
+
+# User notes and debug artifacts
+Automation.md
+*.mp3
+*.srt

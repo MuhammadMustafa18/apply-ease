@@ -33,7 +33,7 @@ def generate_token():
     # Credentials ko token.pickle file mein save karo
     with open("token.pickle", "wb") as token:
         pickle.dump(creds, token)
-    print("✅ token.pickle successfully created!")
+    print("Token generated successfully!")
 
 if __name__ == "__main__":
     generate_token()

@@ -56,13 +56,13 @@ export default {
         claude: {
           nearBlack: "#141413",
           darkSurface: "#30302e",
-          terracotta: "#ffffff",
+          terracotta: "#c96442",
           warmSilver: "#f5f4ed",
-          oliveGray: "#b0aea5",
-          stoneGray: "#d1d1cc",
-          parchment: "#ffffff",
-          sand: "#f5f4ed",
-          cream: "#ffffff",
+          oliveGray: "#5e5d59",
+          stoneGray: "#87867f",
+          parchment: "#f5f4ed",
+          sand: "#e8e6dc",
+          cream: "#f0eee6",
         }
       },
       borderRadius: {
