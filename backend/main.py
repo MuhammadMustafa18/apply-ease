@@ -4,18 +4,23 @@ from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from resume_parser import parse_resume
 from fastapi import Form, UploadFile, File
+from fastapi.responses import StreamingResponse
 import os
 import shutil
+import json
+import asyncio
 from pathlib import Path
 from gmail_fetch import fetch_jd_from_gmail
 from direct_gmail import fetch_latest_email      # new function for indeed-filtered email
-from indeed_extract import extract_indeed_url, scrape_job_description
+from indeed_extract import extract_all_indeed_urls, scrape_job_description, filter_job_description, extract_jd_from_email, extract_apply_url
+from indeed_auth import login_to_indeed, get_session_status, clear_session
+from playwright_apply import apply_to_job, apply_batch, check_session_valid
 
 # Load .env from root
 env_path = Path(__file__).parent.parent / ".env"
 load_dotenv(dotenv_path=env_path)
 
-from db import init_db
+from db import init_db, check_job_exists, insert_application, update_application_status, get_all_applications
 from graph import graph
 
 app = FastAPI(title="Apply-Ease API")
@@ -40,44 +45,116 @@ def read_root():
 def startup():
     init_db()
 
+@app.get("/applications")
+async def fetch_applications():
+    rows = get_all_applications()
+    return [dict(r) for r in rows]
+
+@app.patch("/applications/{app_id}/status")
+async def update_status(app_id: int, status_data: dict):
+    # status_data should be like {"status": "applied"}
+    status = status_data.get("status")
+    if status:
+        update_application_status(app_id, status)
+    return {"status": "success"}
+
 @app.post("/evaluate-from-indeed")
-async def evaluate_from_indeed(query: str = "subject:(job OR internship) from:indeed"):
+async def evaluate_from_indeed(query: str = "subject:(job OR internship OR \"new job\") from:indeed -thank -applied -submit"):
     from db import get_default_resume
-    
-    # 1. Fetch latest email from Indeed
-    email = fetch_latest_email(query=query)
-    if not email:
-        return {"status": "error", "message": "No job/internship email found from Indeed."}
-    
-    # 2. Extract Indeed job URL using LLM
-    indeed_url = extract_indeed_url(email['body'])
-    if not indeed_url:
-        return {"status": "error", "message": "Could not find Indeed job link in email."}
-    
-    # 3. Scrape JD with Firecrawl
-    jd_content = scrape_job_description(indeed_url)
-    if not jd_content:
-        return {"status": "error", "message": "Failed to scrape job description from Indeed."}
-    
-    # 4. Get default resume
-    row = get_default_resume()
-    if not row:
-        return {"status": "error", "message": "No default resume set."}
-    
-    # 5. Evaluate using existing graph
-    state = {
-        "job_description": jd_content,
-        "cv_content": row["content"]
-    }
-    result = graph.invoke(state)
-    
-    # 6. Add metadata
-    result["indeed_url"] = indeed_url
-    result["email_subject"] = email['subject']
-    result["email_sender"] = email['sender']
-    result["email_date"] = email['date']
-    
-    return result
+    import re
+
+    async def event_generator():
+        # 1. Fetch latest email from Indeed
+        yield f"data: {json.dumps({'status': 'progress', 'message': 'Reading latest Indeed email...'})}\n\n"
+        email = fetch_latest_email(query=query)
+        if not email:
+            yield f"data: {json.dumps({'status': 'error', 'message': 'No job/internship email found from Indeed.'})}\n\n"
+            return
+
+        # 2. Extract ALL Indeed job URLs from email
+        yield f"data: {json.dumps({'status': 'progress', 'message': 'Finding all job links in email: ' + email['subject'], 'email_body': email['body']})}\n\n"
+        indeed_urls = extract_all_indeed_urls(email['body'])
+        if not indeed_urls:
+            yield f"data: {json.dumps({'status': 'error', 'message': 'Could not find Indeed job links in email.'})}\n\n"
+            return
+
+        yield f"data: {json.dumps({'status': 'progress', 'message': f'Found {len(indeed_urls)} job(s) in email. Processing...'})}\n\n"
+
+        # 3. Get default resume once
+        row = get_default_resume()
+        if not row:
+            yield f"data: {json.dumps({'status': 'error', 'message': 'No default resume set.'})}\n\n"
+            return
+
+        # 4. Process each URL
+        for i, indeed_url in enumerate(indeed_urls):
+            # Extract job key for deduplication
+            jk_match = re.search(r'jk=([a-zA-Z0-9]+)', indeed_url)
+            job_key = jk_match.group(1) if jk_match else None
+
+            # Check if already evaluated
+            if job_key and check_job_exists(job_key):
+                yield f"data: {json.dumps({'status': 'progress', 'message': f'Skipping already evaluated job (jk={job_key})'})}\n\n"
+                continue
+
+            msg = f"Processing job {i+1}/{len(indeed_urls)}: {indeed_url[:80]}..."
+            yield f"data: {json.dumps({'status': 'progress', 'message': msg})}\n\n"
+
+            # Scrape JD
+            jd_raw = await asyncio.to_thread(scrape_job_description, indeed_url)
+            apply_url = await asyncio.to_thread(extract_apply_url, indeed_url)
+
+            if not jd_raw or jd_raw == "__SCRAPING_FAILED__" or jd_raw == "__CLOUDFLARE_BLOCKED__":
+                jd_content = extract_jd_from_email(email['body'])
+            else:
+                jd_content = filter_job_description(jd_raw)
+
+            yield f"data: {json.dumps({'status': 'progress', 'message': f'Running AI evaluation for job {i+1}...'})}\n\n"
+
+            # Evaluate
+            state = {
+                "job_description": jd_content,
+                "cv_content": row["content"]
+            }
+            result = await asyncio.to_thread(graph.invoke, state)
+
+            # Extract company/role from email body or JD
+            company, role = "Unknown Company", "Unknown Role"
+            # Try to find company name in the email body near this URL
+            lines = email['body'].split('\n')
+            for j, line in enumerate(lines):
+                if indeed_url[:50] in line and j > 0:
+                    # Previous line might have company name
+                    prev_line = lines[j-1] if j > 0 else ""
+                    if '-' in prev_line and any(c in prev_line for c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'):
+                        parts = prev_line.split('-')
+                        if len(parts) >= 1:
+                            role = parts[0].strip()
+                        if len(parts) >= 2:
+                            company = parts[1].strip()
+
+            # Persist to DB
+            insert_application(
+                company=company,
+                role=role,
+                job_description=jd_content,
+                job_key=job_key,
+                indeed_url=indeed_url,
+                apply_url=apply_url,
+                score=result.get('evaluation_score'),
+                grade=result.get('evaluation_grade'),
+                summary=result.get('evaluation_summary'),
+                advice=result.get('evaluation_advice'),
+                criteria=result.get('evaluation_criteria'),
+                tailored_resume=result.get('generated_cv'),
+                resume_id=row['id']
+            )
+
+            yield f"data: {json.dumps({'status': 'progress', 'message': 'Job ' + str(i+1) + ' saved! Score: ' + str(result.get('evaluation_score', 'N/A'))})}\n\n"
+
+        yield f"data: {json.dumps({'status': 'success', 'message': f'Evaluated {len(indeed_urls)} job(s) from email'})}\n\n"
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 @app.post("/evaluate-from-gmail")
 def evaluate_from_gmail():
@@ -218,4 +295,32 @@ def get_profile():
 def save_profile(req: ProfileRequest):
     profile_path.parent.mkdir(exist_ok=True)
     profile_path.write_text(req.content, encoding='utf-8')
+    return {"status": "success"}
+
+# ==================== Indeed Auth ====================
+
+class IndeedLoginRequest(BaseModel):
+    # Empty - login now uses Google OAuth automatically
+    pass
+
+@app.post("/indeed/login")
+def indeed_login(req: IndeedLoginRequest = None):
+    """Login to Indeed via Google OAuth and store session"""
+    import traceback
+    try:
+        result = login_to_indeed()
+        return result
+    except Exception as e:
+        traceback.print_exc()
+        return {"success": False, "error": "Unhandled: " + str(e)}
+
+@app.get("/indeed/status")
+def indeed_status():
+    """Check Indeed login status"""
+    return get_session_status()
+
+@app.post("/indeed/logout")
+def indeed_logout():
+    """Clear Indeed session"""
+    clear_session()
     return {"status": "success"}

@@ -214,7 +214,7 @@ export function ResumesPage() {
                 className={cn(
                   "rounded-claude-lg h-9 px-4 text-[10px] font-black uppercase tracking-widest transition-all",
                   selectedResume.default 
-                    ? "bg-claude-terracotta text-claude-nearBlack border-transparent" 
+                    ? "bg-[#c96442] text-[#141413] border-transparent" 
                     : "border-white/10 text-claude-stoneGray hover:text-claude-warmSilver hover:border-white/20"
                 )}
               >
@@ -320,7 +320,7 @@ export function ResumesPage() {
             variant={activeTab === "upload" ? "secondary" : "ghost"}
             className={cn(
                "rounded-claude-lg h-10 px-6 text-[11px] font-black uppercase tracking-widest gap-2.5 transition-all",
-               activeTab === "upload" ? "bg-claude-terracotta text-claude-nearBlack shadow-lg" : "text-claude-stoneGray hover:text-claude-warmSilver"
+               activeTab === "upload" ? "bg-[#c96442] text-[#141413] shadow-lg" : "text-claude-stoneGray hover:text-claude-warmSilver"
             )}
             onClick={() => setActiveTab("upload")}
           >
@@ -331,7 +331,7 @@ export function ResumesPage() {
             variant={activeTab === "paste" ? "secondary" : "ghost"}
             className={cn(
                "rounded-claude-lg h-10 px-6 text-[11px] font-black uppercase tracking-widest gap-2.5 transition-all",
-               activeTab === "paste" ? "bg-claude-terracotta text-claude-nearBlack shadow-lg" : "text-claude-stoneGray hover:text-claude-warmSilver"
+               activeTab === "paste" ? "bg-[#c96442] text-[#141413] shadow-lg" : "text-claude-stoneGray hover:text-claude-warmSilver"
             )}
             onClick={() => setActiveTab("paste")}
           >
@@ -376,7 +376,7 @@ export function ResumesPage() {
               <Button 
                 disabled={isParsing || isSaving || isSaved || !pasteText.trim()}
                 onClick={handlePasteSubmit}
-                className="bg-claude-terracotta hover:bg-claude-terracotta/90 text-claude-nearBlack rounded-claude-lg h-11 px-10 text-[11px] font-black uppercase tracking-widest shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center gap-2 group"
+                className="bg-[#c96442] hover:bg-[#c96442]/90 text-[#141413] rounded-claude-lg h-11 px-10 text-[11px] font-black uppercase tracking-widest shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center gap-2 group"
               >
                 {isParsing ? (
                   <>

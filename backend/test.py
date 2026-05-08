@@ -15,6 +15,7 @@ from groq import Groq
 WHISPER_MODEL = "whisper-large-v3-turbo"
 LLM_MODEL     = "llama-3.3-70b-versatile"
 AUDIO_TMP     = "/tmp/extracted_audio.mp3"
+MAX_WORDS_PER_SEGMENT = 4  # Maximum words per subtitle segment
 # ───────────────────────────────────────────────────────────────────────────────
 
 
@@ -53,6 +54,43 @@ def transcribe(audio_path: str, client: Groq) -> list:
     return segments
 
 
+def split_segments(segments: list, max_words: int = MAX_WORDS_PER_SEGMENT) -> list:
+    """Split long segments into smaller chunks with max_words per segment."""
+    print(f"[1.5/2] Splitting segments into max {max_words} words each...")
+    new_segments = []
+
+    for seg in segments:
+        words = seg['text'].strip().split()
+        start = seg['start']
+        end = seg['end']
+        duration = end - start
+
+        if len(words) <= max_words:
+            new_segments.append(seg)
+        else:
+            # Split into chunks
+            num_chunks = (len(words) + max_words - 1) // max_words
+            words_per_chunk = len(words) / num_chunks
+            time_per_word = duration / len(words)
+
+            for i in range(num_chunks):
+                chunk_start = i * words_per_chunk
+                chunk_words = words[i * max_words : (i + 1) * max_words]
+
+                # Calculate time boundaries for this chunk
+                chunk_start_time = start + (chunk_start * time_per_word)
+                chunk_end_time = start + ((chunk_start + len(chunk_words)) * time_per_word)
+
+                new_segments.append({
+                    'text': ' '.join(chunk_words),
+                    'start': chunk_start_time,
+                    'end': chunk_end_time
+                })
+
+    print(f"    Split into {len(new_segments)} segments")
+    return new_segments
+
+
 def to_roman_urdu_batch(segments: list, client: Groq) -> list[str]:
     print("[2/2] Converting to Roman Urdu via LLM...")
 
@@ -68,7 +106,7 @@ Rules:
 - Keep the same meaning
 - One output line per input line, same numbering
 - No extra commentary, just the numbered lines
-- max 3 words per segment, take your time but be precise
+- Each segment is 3-4 words max, keep it short
 
 Input:
 {numbered}"""
@@ -147,13 +185,16 @@ def main():
         print("No speech detected.")
         sys.exit(1)
 
+    # Split long segments into max 4 words each
+    segments = split_segments(segments, MAX_WORDS_PER_SEGMENT)
+
     roman_lines = to_roman_urdu_batch(segments, client)
 
     srt_content = build_srt(segments, roman_lines)
     output_path = Path(input_path).stem + "_roman_urdu2.srt"
     Path(output_path).write_text(srt_content, encoding="utf-8")
 
-    print(f"\n✅ Done! SRT saved to: {output_path}")
+    print(f"\nDone! SRT saved to: {output_path}")
     print(f"   Total subtitles: {len(segments)}")
 
 

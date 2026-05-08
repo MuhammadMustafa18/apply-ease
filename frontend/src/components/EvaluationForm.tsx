@@ -140,7 +140,7 @@ export function EvaluationForm({ onSubmit, isLoading, defaultResume, isFetchingD
                   "h-10 w-10 rounded-claude-lg transition-all duration-300 shadow-xl",
                   isLoading || !defaultResume || !jd 
                     ? "bg-claude-darkSurface text-claude-stoneGray opacity-30 cursor-not-allowed" 
-                    : "bg-claude-terracotta text-claude-nearBlack hover:bg-claude-terracotta/90 hover:scale-105 active:scale-95"
+                    : "bg-[#c96442] text-[#141413] hover:bg-[#c96442]/90 hover:scale-105 active:scale-95"
                 )}
                 disabled={isLoading || !defaultResume || !jd}
              >

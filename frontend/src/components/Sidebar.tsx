@@ -1,8 +1,13 @@
-import React from "react"
-import { Search, Folder, Users, Plus, FileText, LayoutDashboard, User } from "lucide-react"
+import React, { useState, useEffect } from "react"
+import { Search, Folder, Plus, FileText, LayoutDashboard, User, LogIn, LogOut, CheckCircle } from "lucide-react"
 import { cn } from "../lib/utils"
 import { Button } from "./ui/button"
 import { NavLink } from "react-router-dom"
+
+interface IndeedStatus {
+  logged_in: boolean
+  email: string | null
+}
 
 interface SidebarItemProps {
   title: string
@@ -34,6 +39,41 @@ function SidebarItem({ title, date, icon, isActive }: SidebarItemProps) {
 }
 
 export function Sidebar() {
+  const [indeedStatus, setIndeedStatus] = useState<IndeedStatus>({ logged_in: false, email: null })
+  const [loginLoading, setLoginLoading] = useState(false)
+
+  useEffect(() => {
+    fetch("http://127.0.0.1:8000/indeed/status")
+      .then(res => res.json())
+      .then(data => setIndeedStatus(data))
+      .catch(() => {})
+  }, [])
+
+  const handleLogin = async () => {
+    setLoginLoading(true)
+    try {
+      const res = await fetch("http://127.0.0.1:8000/indeed/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+      })
+      const data = await res.json()
+      if (data.success) {
+        setIndeedStatus({ logged_in: true, email: "google_oauth" })
+      } else {
+        alert("Login failed: " + data.error)
+      }
+    } catch (e) {
+      alert("Login error: " + e)
+    }
+    setLoginLoading(false)
+  }
+
+  const handleLogout = async () => {
+    await fetch("http://127.0.0.1:8000/indeed/logout", { method: "POST" })
+    setIndeedStatus({ logged_in: false, email: null })
+  }
+
   return (
     <aside className="w-60 h-[calc(100vh-1.5rem)] m-3 rounded-claude-xl bg-claude-darkSurface border border-white/5 shadow-[0_0_0_1px_rgba(255,255,255,0.05),0_8px_32px_rgba(0,0,0,0.4)] flex flex-col p-3 space-y-6">
 
@@ -52,11 +92,25 @@ export function Sidebar() {
               variant="ghost"
               className={cn(
                 "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
-                isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+                isActive ? "bg-white text-[#141413] shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+              )}
+            >
+              <Search className="w-3.5 h-3.5" />
+              Evaluations
+            </Button>
+          )}
+        </NavLink>
+        <NavLink to="/applications">
+          {({ isActive }) => (
+            <Button
+              variant="ghost"
+              className={cn(
+                "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
+                isActive ? "bg-white text-[#141413] shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
               )}
             >
               <LayoutDashboard className="w-3.5 h-3.5" />
-              Evaluations
+              Tracker
             </Button>
           )}
         </NavLink>
@@ -66,7 +120,7 @@ export function Sidebar() {
               variant="ghost"
               className={cn(
                 "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
-                isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+                isActive ? "bg-white text-[#141413] shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
               )}
             >
               <FileText className="w-3.5 h-3.5" />
@@ -80,7 +134,7 @@ export function Sidebar() {
               variant="ghost"
               className={cn(
                 "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
-                isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+                isActive ? "bg-white text-[#141413] shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
               )}
             >
               <User className="w-3.5 h-3.5" />
@@ -94,7 +148,7 @@ export function Sidebar() {
               variant="ghost"
               className={cn(
                 "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
-                isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+                isActive ? "bg-white text-[#141413] shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
               )}
             >
               <User className="w-3.5 h-3.5" />
@@ -108,7 +162,7 @@ export function Sidebar() {
               variant="ghost"
               className={cn(
                 "w-full justify-start rounded-claude-lg h-9 text-[10px] font-black uppercase tracking-widest gap-2.5 px-3 transition-all duration-300",
-                isActive ? "bg-white text-claude-nearBlack shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
+                isActive ? "bg-white text-[#141413] shadow-lg" : "text-claude-oliveGray hover:bg-white/5 hover:text-claude-warmSilver"
               )}
             >
               <User className="w-3.5 h-3.5" />
@@ -149,9 +203,41 @@ export function Sidebar() {
           New Evaluation
         </Button>
       </div>
+
+      {/* Indeed Login Section */}
+      <div className="pt-3 border-t border-white/5 space-y-2">
+        <h3 className="text-[9px] font-black text-claude-stoneGray/60 uppercase tracking-[0.2em] px-2.5 font-sans">Indeed Account</h3>
+
+        {indeedStatus.logged_in ? (
+          <div className="px-2.5 flex items-center gap-2">
+            <CheckCircle className="w-4 h-4 text-green-500" />
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] text-claude-warmSilver truncate">{indeedStatus.email}</p>
+              <p className="text-[9px] text-claude-stoneGray/60">Connected</p>
+            </div>
+            <button
+              onClick={handleLogout}
+              className="p-1.5 hover:bg-white/10 rounded-lg text-claude-stoneGray hover:text-red-400 transition-colors"
+              title="Logout"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
+          <Button
+            onClick={handleLogin}
+            disabled={loginLoading}
+            className="w-full rounded-claude-lg gap-2 h-9 bg-claude-terracotta hover:bg-claude-terracotta/90 text-white text-[10px] font-black uppercase tracking-widest shadow-[0_4px_12px_rgba(201,100,66,0.3)] hover:scale-[1.02] active:scale-95 transition-all"
+          >
+            {loginLoading ? (
+              <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            ) : (
+              <LogIn className="w-3.5 h-3.5" />
+            )}
+            Connect Indeed
+          </Button>
+        )}
+      </div>
     </aside>
   )
 }
-
-
-

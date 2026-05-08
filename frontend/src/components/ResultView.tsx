@@ -123,7 +123,7 @@ export function ResultView({ data }: ResultViewProps) {
                   )}
                 </div>
               </div>
-              <Badge className="bg-claude-terracotta text-white text-[12px] font-black px-5 py-2 rounded-claude-lg shadow-xl uppercase tracking-widest border-none">
+              <Badge className="bg-claude-terracotta text-claude-nearBlack text-[12px] font-black px-5 py-2 rounded-claude-lg shadow-xl uppercase tracking-widest border-none">
                 Grade {data.evaluation_grade}
               </Badge>
             </div>
