@@ -48,15 +48,23 @@ def extract_all_indeed_urls(email_body: str) -> list[str]:
         r'https://(?:pk\.indeed\.com|www\.indeed\.com)/[a-zA-Z0-9/_?=&%-]+',
         re.IGNORECASE
     )
-    direct_matches = all_url_pattern.findall(email_body)
+    direct_matches = all_url_pattern.findall(normalized)
     print(f"[DEBUG] Found {len(direct_matches)} direct job URLs")
 
     # Also find engage.indeed.com tracking links (job listings only, not privacy/footer)
+    # engage.indeed.com links often have newlines embedded mid-URL in the email body
+    # (e.g. the encoded segment spans across lines). Use re.DOTALL so . matches \n.
+    # Indeed email URLs are often broken across lines in the raw email body.
+    # Normalize: join segments that span lines (URL char immediately followed by newline then URL char).
+    normalized = re.sub(r'(?<=[a-zA-Z0-9_=-])\r?\n\r?\n(?=[a-zA-Z0-9_=-])', ' ', email_body)
+    normalized = re.sub(r'(?<=[a-zA-Z0-9_=-])\r?\n(?=[a-zA-Z0-9_=-])', '', normalized)
+
+    # Also find engage.indeed.com tracking links (job listings only, not privacy/footer)
     engage_pattern = re.compile(
-        r'https://engage\.indeed\.com/f/a/[a-zA-Z0-9_-]+~~/AAR9hBA~/.{50,}',
+        r'https://engage\.indeed\.com/f/a/[a-zA-Z0-9_-]+~~/AAR9hBA~.{100,}',
         re.IGNORECASE
     )
-    engage_matches = engage_pattern.findall(email_body)
+    engage_matches = engage_pattern.findall(normalized)
     print(f"[DEBUG] Found {len(engage_matches)} engage job tracking URLs")
 
     # 2. Clean and dedupe direct URLs
