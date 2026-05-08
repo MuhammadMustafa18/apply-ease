@@ -73,7 +73,7 @@ async def evaluate_from_indeed(query: str = "subject:(job OR internship OR \"new
 
         # 2. Extract ALL Indeed job URLs from email
         yield f"data: {json.dumps({'status': 'progress', 'message': 'Finding all job links in email: ' + email['subject'], 'email_body': email['body']})}\n\n"
-        indeed_urls = extract_all_indeed_urls(email['body'])
+        indeed_urls = extract_all_indeed_urls(email['body'], email.get('html_body', ''))
         if not indeed_urls:
             yield f"data: {json.dumps({'status': 'error', 'message': 'Could not find Indeed job links in email.'})}\n\n"
             return

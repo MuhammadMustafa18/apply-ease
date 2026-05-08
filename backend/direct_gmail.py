@@ -107,23 +107,27 @@ def fetch_latest_email(query: str = 'subject:(job OR internship OR "new job") fr
             continue
         print("[DEBUG] Sender contains 'indeed' - OK")
 
-        # Decode body first
+        # Decode body — prefer HTML for clean link extraction, fall back to plain text
         body = ""
+        html_body = ""
         try:
             print("[DEBUG] Decoding email body...")
             if 'parts' in msg['payload']:
-                print("[DEBUG] Message has parts, looking for text/plain part")
+                print("[DEBUG] Message has parts, looking for text/plain and text/html")
                 for part in msg['payload']['parts']:
-                    if part['mimeType'] == 'text/plain':
-                        data = part['body'].get('data', '')
-                        if data:
-                            body = base64.urlsafe_b64decode(data).decode('utf-8')
-                            print(f"[DEBUG] Body decoded from text/plain part, length: {len(body)}")
-                        else:
-                            print("[DEBUG] text/plain part found but no data")
-                        break
-                else:
+                    data = part['body'].get('data', '')
+                    if not data:
+                        continue
+                    if part['mimeType'] == 'text/plain' and not body:
+                        body = base64.urlsafe_b64decode(data).decode('utf-8')
+                        print(f"[DEBUG] Body decoded from text/plain, length: {len(body)}")
+                    elif part['mimeType'] == 'text/html' and not html_body:
+                        html_body = base64.urlsafe_b64decode(data).decode('utf-8')
+                        print(f"[DEBUG] HTML decoded from text/html, length: {len(html_body)}")
+                if not body:
                     print("[DEBUG] No text/plain part found")
+                if not html_body:
+                    print("[DEBUG] No text/html part found")
             elif msg['payload']['body'].get('data'):
                 print("[DEBUG] Message has direct body data")
                 data = msg['payload']['body']['data']
@@ -148,6 +152,7 @@ def fetch_latest_email(query: str = 'subject:(job OR internship OR "new job") fr
             'sender': sender,
             'date': date,
             'body': body,
+            'html_body': html_body,
             'snippet': msg.get('snippet', '')
         }
         print("[DEBUG] Returning email dict successfully")

@@ -39,56 +39,75 @@ def _resolve_single_engage_url(engage_url: str) -> str | None:
         print(f"[DEBUG] resolve fail: {e}")
         return None
 
-def extract_all_indeed_urls(email_body: str) -> list[str]:
-    """Extract all Indeed job URLs from email — direct and via redirect resolution."""
+def extract_all_indeed_urls(email_body: str, html_body: str = "") -> list[str]:
+    """Extract all Indeed job URLs from email — HTML preferred, regex fallback."""
     print("[DEBUG] extract_all_indeed_urls called")
 
-    # 1. Find all direct job page URLs (pk.indeed.com AND www.indeed.com)
-    all_url_pattern = re.compile(
-        r'https://(?:pk\.indeed\.com|www\.indeed\.com)/[a-zA-Z0-9/_?=&%-]+',
-        re.IGNORECASE
-    )
-    direct_matches = all_url_pattern.findall(normalized)
-    print(f"[DEBUG] Found {len(direct_matches)} direct job URLs")
-
-    # Also find engage.indeed.com tracking links (job listings only, not privacy/footer)
-    # engage.indeed.com links often have newlines embedded mid-URL in the email body
-    # (e.g. the encoded segment spans across lines). Use re.DOTALL so . matches \n.
-    # Indeed email URLs are often broken across lines in the raw email body.
-    # Normalize: join segments that span lines (URL char immediately followed by newline then URL char).
-    normalized = re.sub(r'(?<=[a-zA-Z0-9_=-])\r?\n\r?\n(?=[a-zA-Z0-9_=-])', ' ', email_body)
-    normalized = re.sub(r'(?<=[a-zA-Z0-9_=-])\r?\n(?=[a-zA-Z0-9_=-])', '', normalized)
-
-    # Also find engage.indeed.com tracking links (job listings only, not privacy/footer)
-    engage_pattern = re.compile(
-        r'https://engage\.indeed\.com/f/a/[a-zA-Z0-9_-]+~~/AAR9hBA~.{100,}',
-        re.IGNORECASE
-    )
-    engage_matches = engage_pattern.findall(normalized)
-    print(f"[DEBUG] Found {len(engage_matches)} engage job tracking URLs")
-
-    # 2. Clean and dedupe direct URLs
     unique_urls = []
-    for url in direct_matches:
-        clean = url.split('&tmtk=')[0].split('&tk=')[0]
-        if clean not in seen:
-            seen.add(clean)
-            unique_urls.append(clean)
 
-    # 3. Resolve engage URLs in parallel (thread pool, ~10 concurrent)
-    if engage_matches:
-        print(f"[DEBUG] Resolving {len(engage_matches)} engage URLs via HTTP redirects...")
-        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-            futures = {
-                executor.submit(_resolve_single_engage_url, url): url
-                for url in engage_matches
-            }
-            for future in concurrent.futures.as_completed(futures):
-                result = future.result()
-                if result and result not in seen:
-                    seen.add(result)
-                    unique_urls.append(result)
-                    print(f"[DEBUG] Resolved: {result[:80]}")
+    # Strategy 1: HTML parsing (preferred) — links are clean, no line breaks
+    if html_body:
+        try:
+            from bs4 import BeautifulSoup
+            soup = BeautifulSoup(html_body, 'html.parser')
+            for a in soup.find_all('a', href=True):
+                href = a['href']
+                if 'engage.indeed.com/f/a/' not in href and \
+                   ('pk.indeed.com' not in href and 'www.indeed.com' not in href):
+                    continue
+                # Exclude footer/privacy links
+                text = (a.get_text() or '').lower()
+                if any(kw in text for kw in ['privacy', 'terms', 'unsubscribe', 'help center', 'manage job']):
+                    continue
+                clean = href.split('?')[0].split('#')[0]
+                if clean not in seen:
+                    seen.add(clean)
+                    unique_urls.append(clean)
+            print(f"[DEBUG] HTML parsing found {len(unique_urls)} job URLs")
+        except ImportError:
+            print("[DEBUG] BeautifulSoup not available, skipping HTML parsing")
+        except Exception as e:
+            print(f"[DEBUG] HTML parsing failed: {e}")
+
+    # Strategy 2: Plain text regex (fallback) — handles both direct + engage links
+    if not unique_urls:
+        print("[DEBUG] Falling back to regex extraction")
+        # Normalize broken URLs (line breaks mid-URL)
+        normalized = re.sub(r'(?<=[a-zA-Z0-9_=-])\r?\n\r?\n(?=[a-zA-Z0-9_=-])', ' ', email_body)
+        normalized = re.sub(r'(?<=[a-zA-Z0-9_=-])\r?\n(?=[a-zA-Z0-9_=-])', '', normalized)
+
+        # Direct job page URLs
+        direct_pattern = re.compile(
+            r'https://(?:pk\.indeed\.com|www\.indeed\.com)/[a-zA-Z0-9/_?=&%-]+',
+            re.IGNORECASE
+        )
+        for url in direct_pattern.findall(normalized):
+            clean = url.split('&tmtk=')[0].split('&tk=')[0]
+            if clean not in seen:
+                seen.add(clean)
+                unique_urls.append(clean)
+
+        # Engage tracking URLs (job listings only, >=100 char segment)
+        engage_pattern = re.compile(
+            r'https://engage\.indeed\.com/f/a/[a-zA-Z0-9_-]+~~/AAR9hBA~.{100,}',
+            re.IGNORECASE
+        )
+        engage_matches = engage_pattern.findall(normalized)
+        print(f"[DEBUG] Found {len(engage_matches)} engage URLs via regex")
+
+        if engage_matches:
+            print(f"[DEBUG] Resolving {len(engage_matches)} engage URLs via HTTP redirects...")
+            with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
+                futures = {
+                    executor.submit(_resolve_single_engage_url, url): url
+                    for url in engage_matches
+                }
+                for future in concurrent.futures.as_completed(futures):
+                    result = future.result()
+                    if result and result not in seen:
+                        seen.add(result)
+                        unique_urls.append(result)
+                        print(f"[DEBUG] Resolved: {result[:80]}")
 
     print(f"[DEBUG] Total unique job URLs: {len(unique_urls)}")
     return unique_urls
