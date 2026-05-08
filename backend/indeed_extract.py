@@ -1,13 +1,18 @@
 import os
 import re
+import pickle
+import json
+import concurrent.futures
+from pathlib import Path
 from firecrawl import FirecrawlApp
 from langchain_groq import ChatGroq
 
-# Using a more capable model for higher accuracy in link detection
+SESSION_FILE = Path(__file__).parent.parent / "data" / "indeed_sessions" / "session.json"
+COOKIES_FILE = Path(__file__).parent.parent / "data" / "indeed_sessions" / "cookies.pkl"
+seen = set()
+
 llm = ChatGroq(model="llama-3.3-70b-versatile")
 firecrawl = FirecrawlApp(api_key=os.getenv("FIRECRAWL_API_KEY"))
-
-# We can use a faster model for the simpler task of JD filtering
 filter_llm = ChatGroq(model="llama-3.1-8b-instant")
 
 def is_cloudflare_blocked(content: str) -> bool:
@@ -16,25 +21,68 @@ def is_cloudflare_blocked(content: str) -> bool:
     content_lower = content.lower()
     return any(indicator.lower() in content_lower for indicator in indicators)
 
+def _resolve_single_engage_url(engage_url: str) -> str | None:
+    """Follow a single engage.indeed.com redirect to get the real job URL."""
+    import requests
+    try:
+        resp = requests.get(
+            engage_url,
+            allow_redirects=True,
+            timeout=15,
+            headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'}
+        )
+        final_url = resp.url
+        if 'indeed.com' in final_url and ('viewjob' in final_url or 'job' in final_url):
+            return final_url.split('?')[0].split('#')[0]
+        return None
+    except Exception as e:
+        print(f"[DEBUG] resolve fail: {e}")
+        return None
+
 def extract_all_indeed_urls(email_body: str) -> list[str]:
-    """Extract all Indeed job URLs from an email body."""
+    """Extract all Indeed job URLs from email — direct and via redirect resolution."""
     print("[DEBUG] extract_all_indeed_urls called")
 
-    # First, extract all URLs directly from the email using regex
-    direct_urls = re.findall(r'https://pk\.indeed\.com/[a-zA-Z0-9/_?=&%-]+', email_body)
-    print(f"[DEBUG] Found {len(direct_urls)} URLs via regex")
+    # 1. Find all direct job page URLs (pk.indeed.com AND www.indeed.com)
+    all_url_pattern = re.compile(
+        r'https://(?:pk\.indeed\.com|www\.indeed\.com)/[a-zA-Z0-9/_?=&%-]+',
+        re.IGNORECASE
+    )
+    direct_matches = all_url_pattern.findall(email_body)
+    print(f"[DEBUG] Found {len(direct_matches)} direct job URLs")
 
-    # Filter to unique job URLs
+    # Also find engage.indeed.com tracking links (job listings only, not privacy/footer)
+    engage_pattern = re.compile(
+        r'https://engage\.indeed\.com/f/a/[a-zA-Z0-9_-]+~~/AAR9hBA~/.{50,}',
+        re.IGNORECASE
+    )
+    engage_matches = engage_pattern.findall(email_body)
+    print(f"[DEBUG] Found {len(engage_matches)} engage job tracking URLs")
+
+    # 2. Clean and dedupe direct URLs
     unique_urls = []
-    seen = set()
-    for url in direct_urls:
-        # Clean URL - remove tracking params that might cause issues
+    for url in direct_matches:
         clean = url.split('&tmtk=')[0].split('&tk=')[0]
-        if clean not in seen and ('viewjob' in clean or 'clk' in clean or 'rc/clk' in clean):
+        if clean not in seen:
             seen.add(clean)
             unique_urls.append(clean)
 
-    print(f"[DEBUG] Filtered to {len(unique_urls)} unique URLs")
+    # 3. Resolve engage URLs in parallel (thread pool, ~10 concurrent)
+    if engage_matches:
+        print(f"[DEBUG] Resolving {len(engage_matches)} engage URLs via HTTP redirects...")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
+            futures = {
+                executor.submit(_resolve_single_engage_url, url): url
+                for url in engage_matches
+            }
+            for future in concurrent.futures.as_completed(futures):
+                result = future.result()
+                if result and result not in seen:
+                    seen.add(result)
+                    unique_urls.append(result)
+                    print(f"[DEBUG] Resolved: {result[:80]}")
+
+    print(f"[DEBUG] Total unique job URLs: {len(unique_urls)}")
     return unique_urls
 
 def extract_apply_url(url: str) -> str | None:
