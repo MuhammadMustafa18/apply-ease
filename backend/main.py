@@ -324,3 +324,20 @@ def indeed_logout():
     """Clear Indeed session"""
     clear_session()
     return {"status": "success"}
+
+# ==================== Agentic Browser (LLM-driven) ====================
+
+@app.post("/indeed/agentic-read")
+async def agentic_read(req: dict):
+    """
+    Navigate to a job page using Playwright + LLM agent.
+    Body: {"job_url": "..."}
+    Returns: {"success": true/false, "content": "...", "error": "...", "url": "..."}
+    """
+    from browser_agent import agentic_read_job_page
+    job_url = req.get("job_url")
+    task = req.get("task")
+    if not job_url:
+        return {"success": False, "error": "job_url required"}
+    result = await asyncio.to_thread(agentic_read_job_page, job_url, task)
+    return result

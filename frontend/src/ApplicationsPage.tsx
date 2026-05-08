@@ -38,6 +38,8 @@ const ApplicationsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedApp, setSelectedApp] = useState<Application | null>(null);
   const [copied, setCopied] = useState(false);
+  const [smartReading, setSmartReading] = useState(false);
+  const [jobContent, setJobContent] = useState<string | null>(null);
 
   const fetchApps = async () => {
     try {
@@ -59,6 +61,30 @@ const ApplicationsPage: React.FC = () => {
   useEffect(() => {
     fetchApps();
   }, []);
+
+  const smartReadJob = async (app: Application) => {
+    const url = app.indeed_url || app.apply_url;
+    if (!url) return;
+    setSmartReading(true);
+    setJobContent(null);
+    try {
+      const resp = await fetch('http://127.0.0.1:8000/indeed/agentic-read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job_url: url })
+      });
+      const data = await resp.json();
+      if (data.success) {
+        setJobContent(data.content || data.error);
+      } else {
+        setJobContent(`URL: ${url}\n\nError: ${data.error}\n\nAction needed: ${data.action_needed || 'none'}`);
+      }
+    } catch (err) {
+      setJobContent(`Network error: ${err}`);
+    } finally {
+      setSmartReading(false);
+    }
+  };
 
   const updateStatus = async (id: number, newStatus: string) => {
     try {
@@ -223,6 +249,24 @@ const ApplicationsPage: React.FC = () => {
                       Apply Now
                     </a>
                  )}
+                 <Button
+                   onClick={() => smartReadJob(selectedApp)}
+                   disabled={smartReading}
+                   variant="ghost"
+                   className="flex items-center gap-2 px-4 py-2 bg-claude-oliveGray/20 hover:bg-claude-oliveGray/30 text-claude-warmSilver text-[10px] font-black uppercase tracking-widest rounded-lg transition-colors disabled:opacity-50"
+                 >
+                   {smartReading ? (
+                     <>
+                       <div className="w-3 h-3 border-2 border-current border-t-transparent animate-spin rounded-full" />
+                       Reading...
+                     </>
+                   ) : (
+                     <>
+                       <ExternalLink className="w-3.5 h-3.5" />
+                       Smart Read
+                     </>
+                   )}
+                 </Button>
                  {selectedApp.indeed_url && (
                     <a href={selectedApp.indeed_url} target="_blank" rel="noreferrer" className="p-2 hover:bg-white/5 rounded-lg text-claude-stoneGray hover:text-white">
                       <ExternalLink className="w-4 h-4" />
@@ -283,6 +327,24 @@ const ApplicationsPage: React.FC = () => {
                     {selectedApp.job_description}
                   </div>
                 </section>
+
+                {/* Smart Read Content (from browser agent) */}
+                {jobContent && (
+                  <section className="p-6 bg-blue-950/30 border border-blue-500/20 rounded-2xl">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-blue-400">Smart Read (Browser Agent)</h3>
+                      <button
+                        onClick={() => setJobContent(null)}
+                        className="text-claude-stoneGray hover:text-white text-[10px] font-bold uppercase tracking-widest"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div className="text-[13px] leading-relaxed text-claude-stoneGray/80 whitespace-pre-wrap font-sans max-h-96 overflow-y-auto custom-scrollbar">
+                      {jobContent}
+                    </div>
+                  </section>
+                )}
               </div>
             </div>
           </div>
