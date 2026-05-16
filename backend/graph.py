@@ -1,9 +1,9 @@
 from typing import TypedDict, Optional, List
 from langgraph.graph import StateGraph, END
-from langchain_groq import ChatGroq
 import os
 import json
 import re
+from groq_fallback import GROQ_FALLBACK_MODELS, GROQ_FAST_FALLBACK_MODELS, invoke_structured_with_fallback, invoke_with_fallback
 
 
 class CareerState(TypedDict):
@@ -29,8 +29,6 @@ def score_to_grade(score: float) -> str:
 
 def _run_evaluation(cv_content: str, jd: str) -> dict:
     """Core evaluation logic shared between nodes."""
-    llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0.1)
-    
     prompt = f"""You are a senior technical recruiter. Evaluate the candidate's CV against the Job Description.
 
 First, identify the 3-5 most critical requirements from the JD and assign them weights (must sum to 100%).
@@ -51,17 +49,17 @@ CV:
 
 JD:
 {jd}"""
-    
+
     try:
-        response = llm.invoke(prompt)
+        response = invoke_with_fallback(prompt, GROQ_FALLBACK_MODELS, temperature=0.1)
         text = response.content.strip()
         json_match = re.search(r'\{.*\}', text, re.DOTALL)
         if json_match:
             text = json_match.group(0)
-            
+
         data = json.loads(text)
         score = float(data.get("score", 0))
-        
+
         return {
             "score": score,
             "grade": score_to_grade(score),
@@ -69,7 +67,7 @@ JD:
             "criteria": data.get("criteria", [])
         }
     except Exception as e:
-        print(f"Error in _run_evaluation: {e}")
+        print(f"All evaluation models failed: {e}")
         return {
             "score": 0.0,
             "grade": "F",
@@ -113,7 +111,6 @@ def shortlist_alternates(state: CareerState) -> dict:
         if len(resume_options) <= 1:
             return {"suggested_resumes": []}
 
-        llm = ChatGroq(model="llama-3.1-8b-instant", temperature=0.1)
         prompt = f"""You are a career consultant.
 JD: {state['job_description']}
 
@@ -121,8 +118,8 @@ Shortlist top 3 alternate resumes by name that could score HIGHER than the curre
 Resumes: {json.dumps(resume_options)}
 
 Return ONLY JSON array of objects with 'id' and 'name'."""
-        
-        response = llm.invoke(prompt)
+
+        response = invoke_with_fallback(prompt, GROQ_FAST_FALLBACK_MODELS, temperature=0.1)
         json_match = re.search(r'\[.*\]', response.content.strip(), re.DOTALL)
         if json_match:
             suggestions = json.loads(json_match.group(0))
@@ -201,7 +198,6 @@ def optimize_matching(state: CareerState) -> dict:
 def synthesize_resume(state: CareerState) -> dict:
     """Fallback node to aggressively synthesize a perfect ATS CV if nothing scored >= 4.0."""
     from resume_parser import Resume
-    from langchain_groq import ChatGroq
     from pathlib import Path
     
     # 1. Load ground truth
@@ -219,9 +215,6 @@ def synthesize_resume(state: CareerState) -> dict:
     variants_joined = "\n".join(variant_texts)
     
     # 3. Create synthesis prompt
-    llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0.2)
-    structured_llm = llm.with_structured_output(Resume)
-    
     prompt = f"""You are an elite ATS resume writer and engineering career coach.
 The candidate applied for a job but their existing resumes scored poorly (< 4.0).
 You MUST synthesize a completely new, hyper-optimized resume that achieves a perfect 5.0 score for THIS specific Job Description.
@@ -246,7 +239,7 @@ Rules:
 6. The format must match the input format of the Resume.
 """
     try:
-        result = structured_llm.invoke(prompt)
+        result = invoke_structured_with_fallback(prompt, Resume, GROQ_FALLBACK_MODELS, temperature=0.2)
         return {"generated_cv": result.model_dump()}
     except Exception as e:
         print(f"Error in synthesize_resume: {e}")

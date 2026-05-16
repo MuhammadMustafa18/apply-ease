@@ -118,20 +118,37 @@ async def evaluate_from_indeed(query: str = "subject:(job OR internship OR \"new
             }
             result = await asyncio.to_thread(graph.invoke, state)
 
-            # Extract company/role from email body or JD
+            # Extract company/role from JD content
             company, role = "Unknown Company", "Unknown Role"
-            # Try to find company name in the email body near this URL
-            lines = email['body'].split('\n')
-            for j, line in enumerate(lines):
-                if indeed_url[:50] in line and j > 0:
-                    # Previous line might have company name
-                    prev_line = lines[j-1] if j > 0 else ""
-                    if '-' in prev_line and any(c in prev_line for c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'):
-                        parts = prev_line.split('-')
-                        if len(parts) >= 1:
-                            role = parts[0].strip()
-                        if len(parts) >= 2:
-                            company = parts[1].strip()
+            if jd_content:
+                # Try to extract from JD content
+                # Look for job title patterns
+                title_match = re.search(r'(?:Job Title|Position|Title|Role)[:\s]*([^\n]+)', jd_content, re.IGNORECASE)
+                if title_match:
+                    role = title_match.group(1).strip()
+
+                # Look for company name
+                company_match = re.search(r'(?:Company|Employer|Hiring)[:\s]*([^\n]+)', jd_content, re.IGNORECASE)
+                if company_match:
+                    company = company_match.group(1).strip()
+
+                # Fallback: try first line of JD as role
+                if role == "Unknown Role":
+                    first_line = jd_content.strip().split('\n')[0]
+                    if first_line and len(first_line) < 100:
+                        role = first_line.strip()
+
+                # Fallback: try to find company near Indeed links or in the email body
+                if company == "Unknown Company":
+                    email_lines = email['body'].split('\n')
+                    for line in email_lines:
+                        # Look for Indeed job title patterns in email
+                        if 'indeed' in line.lower() or 'job' in line.lower():
+                            # Clean up and extract
+                            cleaned = re.sub(r'https?://[^\s]+', '', line).strip()
+                            if cleaned and len(cleaned) > 2 and len(cleaned) < 150:
+                                role = cleaned
+                                break
 
             # Persist to DB
             insert_application(
@@ -150,7 +167,21 @@ async def evaluate_from_indeed(query: str = "subject:(job OR internship OR \"new
                 resume_id=row['id']
             )
 
-            yield f"data: {json.dumps({'status': 'progress', 'message': 'Job ' + str(i+1) + ' saved! Score: ' + str(result.get('evaluation_score', 'N/A'))})}\n\n"
+            yield f"data: {json.dumps({
+                'status': 'progress',
+                'message': 'Job ' + str(i+1) + ' saved! Score: ' + str(result.get('evaluation_score', 'N/A')),
+                'job_saved': {
+                    'role': role,
+                    'company': company,
+                    'grade': result.get('evaluation_grade'),
+                    'summary': result.get('evaluation_summary'),
+                    'advice': result.get('evaluation_advice'),
+                    'indeed_url': indeed_url,
+                    'apply_url': apply_url,
+                    'job_description': jd_content[:500] if jd_content else None,
+                    'score': result.get('evaluation_score')
+                }
+            })}\n\n"
 
         yield f"data: {json.dumps({'status': 'success', 'message': f'Evaluated {len(indeed_urls)} job(s) from email'})}\n\n"
 
@@ -331,13 +362,14 @@ def indeed_logout():
 async def agentic_read(req: dict):
     """
     Navigate to a job page using Playwright + LLM agent.
-    Body: {"job_url": "..."}
+    Body: {"job_url": "...", "task": "...", "auto_apply": false}
     Returns: {"success": true/false, "content": "...", "error": "...", "url": "..."}
     """
     from browser_agent import agentic_read_job_page
     job_url = req.get("job_url")
     task = req.get("task")
+    auto_apply = req.get("auto_apply", False)
     if not job_url:
         return {"success": False, "error": "job_url required"}
-    result = await asyncio.to_thread(agentic_read_job_page, job_url, task)
+    result = await asyncio.to_thread(agentic_read_job_page, job_url, task, auto_apply)
     return result

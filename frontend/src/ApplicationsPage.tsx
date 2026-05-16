@@ -71,7 +71,31 @@ const ApplicationsPage: React.FC = () => {
       const resp = await fetch('http://127.0.0.1:8000/indeed/agentic-read', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ job_url: url })
+        body: JSON.stringify({ job_url: url, auto_apply: false })
+      });
+      const data = await resp.json();
+      if (data.success) {
+        setJobContent(data.content || data.error);
+      } else {
+        setJobContent(`URL: ${url}\n\nError: ${data.error}\n\nAction needed: ${data.action_needed || 'none'}`);
+      }
+    } catch (err) {
+      setJobContent(`Network error: ${err}`);
+    } finally {
+      setSmartReading(false);
+    }
+  };
+
+  const autoApplyJob = async (app: Application) => {
+    const url = app.indeed_url || app.apply_url;
+    if (!url) return;
+    setSmartReading(true);
+    setJobContent(null);
+    try {
+      const resp = await fetch('http://127.0.0.1:8000/indeed/agentic-read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job_url: url, auto_apply: true })
       });
       const data = await resp.json();
       if (data.success) {
@@ -249,6 +273,24 @@ const ApplicationsPage: React.FC = () => {
                       Apply Now
                     </a>
                  )}
+                 <Button
+                   onClick={() => autoApplyJob(selectedApp)}
+                   disabled={smartReading}
+                   variant="ghost"
+                   className="flex items-center gap-2 px-4 py-2 bg-green-600/20 hover:bg-green-600/30 text-green-400 text-[10px] font-black uppercase tracking-widest rounded-lg transition-colors disabled:opacity-50"
+                 >
+                   {smartReading ? (
+                     <>
+                       <div className="w-3 h-3 border-2 border-current border-t-transparent animate-spin rounded-full" />
+                       Processing...
+                     </>
+                   ) : (
+                     <>
+                       <CheckCircle2 className="w-3.5 h-3.5" />
+                       Auto Apply
+                     </>
+                   )}
+                 </Button>
                  <Button
                    onClick={() => smartReadJob(selectedApp)}
                    disabled={smartReading}

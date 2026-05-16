@@ -1,16 +1,14 @@
 import base64
 from googleapiclient.discovery import build
 from gmail_fetch import get_gmail_service
+from groq_fallback import GROQ_FAST_FALLBACK_MODELS, invoke_with_fallback
 
 def is_job_alert_email(subject: str, body: str) -> bool:
     """
     Use LLM to determine if this is a real job alert/opportunity email.
     Excludes: application confirmations, thank you emails, etc.
     """
-    from langchain_groq import ChatGroq
     import os
-
-    check_llm = ChatGroq(model="llama-3.1-8b-instant")
 
     prompt = f"""
 You are checking if an Indeed email is a JOB ALERT that contains real job postings to apply to.
@@ -33,7 +31,7 @@ Subject: {subject}
 Body (first 600 chars): {body[:600]}
 """
     try:
-        resp = check_llm.invoke(prompt)
+        resp = invoke_with_fallback(prompt, GROQ_FAST_FALLBACK_MODELS, temperature=0.1)
         answer = resp.content.strip().lower()
         # Accept common yes/no variations
         is_yes = answer in ('yes', 'yes.', 'yes!', 'yes ', 'y')

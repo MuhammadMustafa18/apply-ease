@@ -1,20 +1,19 @@
-import os
 import re
+import os
 import pickle
 import json
 import concurrent.futures
 from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 from firecrawl import FirecrawlApp
-from langchain_groq import ChatGroq
 from playwright.sync_api import sync_playwright
+from groq_fallback import GROQ_FAST_FALLBACK_MODELS, invoke_with_fallback
 
 SESSION_FILE = Path(__file__).parent.parent / "data" / "indeed_sessions" / "session.json"
 COOKIES_FILE = Path(__file__).parent.parent / "data" / "indeed_sessions" / "cookies.pkl"
 seen = set()
 
-llm = ChatGroq(model="llama-3.3-70b-versatile")
 firecrawl = FirecrawlApp(api_key=os.getenv("FIRECRAWL_API_KEY"))
-filter_llm = ChatGroq(model="llama-3.1-8b-instant")
 
 def is_cloudflare_blocked(content: str) -> bool:
     """Detects if we hit a Cloudflare challenge page."""
@@ -25,9 +24,43 @@ def is_cloudflare_blocked(content: str) -> bool:
 def _resolve_single_engage_url(engage_url: str) -> str | None:
     return engage_url  # Engage URLs work directly — no resolution needed
 
+def _canonical_indeed_job_url(url: str) -> str | None:
+    """Return a real per-job Indeed URL, or None for search/home/tracking links."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+
+    if "engage.indeed.com" in host:
+        return url
+
+    if "indeed.com" not in host:
+        return None
+
+    params = parse_qs(parsed.query)
+    jk = params.get("jk", [None])[0]
+    if not jk:
+        return None
+
+    # Search pages can carry a jk in some email contexts, but the stable surface
+    # for both viewing and Easy Apply is the job detail page.
+    kept = {"jk": jk}
+    for key in ("q", "l", "from"):
+        value = params.get(key, [None])[0]
+        if value:
+            kept[key] = value
+
+    return urlunparse((
+        "https",
+        "pk.indeed.com" if "pk.indeed.com" in host else "www.indeed.com",
+        "/viewjob",
+        "",
+        urlencode(kept),
+        "",
+    ))
+
 def extract_all_indeed_urls(email_body: str, html_body: str = "") -> list[str]:
     """Extract all Indeed job URLs from email — HTML preferred, regex fallback."""
     print("[DEBUG] extract_all_indeed_urls called")
+    seen.clear()  # Clear from previous calls to avoid stale data
 
     unique_urls = []
 
@@ -38,11 +71,18 @@ def extract_all_indeed_urls(email_body: str, html_body: str = "") -> list[str]:
             soup = BeautifulSoup(html_body, 'html.parser')
             for a in soup.find_all('a', href=True):
                 href = a['href']
-                # Skip footer/privacy links
+
+                # Skip non-job URLs (tracking links, privacy, terms, etc.)
                 text = (a.get_text() or '').lower()
                 if any(kw in text for kw in ['privacy', 'terms', 'unsubscribe', 'help center', 'manage job']):
                     continue
-                # Keep the full URL — engage URLs need their full form to resolve correctly
+                if any(domain in href.lower() for domain in ['/hp', 'click.indeed', 'tracking', 'onelink.me']):
+                    continue
+
+                clean = _canonical_indeed_job_url(href)
+                if not clean:
+                    continue
+
                 if clean not in seen:
                     seen.add(clean)
                     unique_urls.append(clean)
@@ -60,17 +100,22 @@ def extract_all_indeed_urls(email_body: str, html_body: str = "") -> list[str]:
 
         # Direct + engage URLs via regex
         all_pattern = re.compile(
-            r'https://(?:pk\.indeed\.com|www\.indeed\.com|engage\.indeed\.com/f/a/[a-zA-Z0-9_-]+~~/AAR9hBA~)[^\s<>"\'\\n]{100,}',
+            r'https://(?:pk\.indeed\.com|www\.indeed\.com|engage\.indeed\.com/f/a/[a-zA-Z0-9_-]+~~/AAR9hBA~)[^\s<>"\'\\n]+',
             re.IGNORECASE
         )
         for url in all_pattern.findall(normalized):
-            clean = url.split('&tmtk=')[0].split('&tk=')[0].split('?')[0].split('#')[0]
+            if any(skip in url.lower() for skip in ('clk.indeed.com', '/hp', 'onelink.me')):
+                continue
+            clean = _canonical_indeed_job_url(url)
+            if not clean:
+                continue
             if clean not in seen:
                 seen.add(clean)
                 unique_urls.append(clean)
         print(f"[DEBUG] Regex found {len(unique_urls)} URLs")
 
     print(f"[DEBUG] Total unique job URLs: {len(unique_urls)}")
+    print(f"[DEBUG] URL samples: {unique_urls[:3] if len(unique_urls) >= 3 else unique_urls}")
     return unique_urls
 
 def extract_apply_url(url: str) -> str | None:
@@ -78,12 +123,10 @@ def extract_apply_url(url: str) -> str | None:
     print(f"[DEBUG] extract_apply_url called for: {url}")
 
     # Try to extract jk from any part of the URL
-    jk_match = re.search(r'jk=([a-zA-Z0-9]+)', url)
-    if jk_match:
-        job_key = jk_match.group(1)
-        apply_url = f"https://smartapply.indeed.com/beta/indeedapply/form/contact-info-module?jk={job_key}"
-        print(f"[DEBUG] Constructed apply URL: {apply_url}")
-        return apply_url
+    job_url = _canonical_indeed_job_url(url)
+    if job_url and "engage.indeed.com" not in job_url.lower():
+        print(f"[DEBUG] Using canonical job URL for apply: {job_url}")
+        return job_url
 
     # Fallback: scrape and extract jk from page content
     try:
@@ -99,7 +142,7 @@ def extract_apply_url(url: str) -> str | None:
             jk_match = re.search(r'["\']jk["\']:\s*["\']([a-zA-Z0-9]+)["\']', content)
             if jk_match:
                 job_key = jk_match.group(1)
-                apply_url = f"https://smartapply.indeed.com/beta/indeedapply/form/contact-info-module?jk={job_key}"
+                apply_url = f"https://pk.indeed.com/viewjob?jk={job_key}"
                 print(f"[DEBUG] Found jk in content: {apply_url}")
                 return apply_url
 
@@ -109,7 +152,7 @@ def extract_apply_url(url: str) -> str | None:
                 jk_match = re.search(r'jk=([a-zA-Z0-9]+)', viewjob_match.group(1))
                 if jk_match:
                     job_key = jk_match.group(1)
-                    apply_url = f"https://smartapply.indeed.com/beta/indeedapply/form/contact-info-module?jk={job_key}"
+                    apply_url = f"https://pk.indeed.com/viewjob?jk={job_key}"
                     print(f"[DEBUG] Found viewjob URL, jk={job_key}")
                     return apply_url
 
@@ -132,7 +175,7 @@ def extract_jd_from_email(email_body: str) -> str:
     {email_body[:4000]}
     """
     try:
-        resp = filter_llm.invoke(prompt)
+        resp = invoke_with_fallback(prompt, GROQ_FAST_FALLBACK_MODELS, temperature=0.1)
         return f"--- EXTRACTED FROM EMAIL (Scraping Blocked) ---\n\n{resp.content.strip()}"
     except Exception as e:
         print(f"[ERROR] Email fallback extraction failed: {e}")
@@ -211,7 +254,7 @@ def filter_job_description(raw_markdown: str) -> str:
     {raw_markdown[:6000]}
     """
     try:
-        resp = filter_llm.invoke(prompt)
+        resp = invoke_with_fallback(prompt, GROQ_FAST_FALLBACK_MODELS, temperature=0.1)
         return resp.content.strip()
     except Exception as e:
         print(f"[ERROR] Filtering failed: {e}")

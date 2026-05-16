@@ -296,32 +296,58 @@ def _fill_current_step(page, profile: dict, resume_text: str, step: int) -> bool
     return filled
 
 def _click_next_button(page) -> bool:
-    """Click the next/continue button on the form"""
-    button_selectors = [
-        'button:has-text("Next")',
+    """Click the next/continue button on the form - ALWAYS prioritize Continue buttons on CV confirmation"""
+    # FIRST: Auto-click any Continue/Next/Submit buttons (non-negotiable for form progression)
+    # This runs BEFORE LLM decision - ensures CV confirmation page works
+    priority_selectors = [
         'button:has-text("Continue")',
+        'button:has-text("Next")',
         'button:has-text("Submit Application")',
+        'button:has-text("Submit")',
         '[data-testid="continue-button"]',
         'button[type="submit"]',
-        '.ia-continueButton button',
-        '#apply-now-button'
+        'a:has-text("Continue")',
     ]
 
-    for selector in button_selectors:
+    print("[DEBUG] STEP 1: Auto-clicking Continue/Next buttons...")
+    for selector in priority_selectors:
         try:
-            button = page.query_selector(selector)
-            if button and button.is_visible() and button.is_enabled():
-                button_text = button.inner_text()
-                print(f"[DEBUG] Clicking button: {button_text[:50]}")
+            buttons = page.query_selector_all(selector)
+            for button in buttons:
+                try:
+                    if not button.is_visible():
+                        continue
+                    if not button.is_enabled():
+                        continue
+                    button_text = (button.inner_text() or '').strip()
+                    # Skip back buttons
+                    if 'back' in button_text.lower():
+                        continue
+                    # Skip secondary buttons like "Save draft" or "Cancel"
+                    skip_words = ['save', 'draft', 'cancel', 'upload', 'choose']
+                    if any(word in button_text.lower() for word in skip_words):
+                        continue
 
-                # Don't click if it says "Back"
-                if "back" in button_text.lower():
+                    print(f"[DEBUG] Auto-clicking: '{button_text[:50]}' ({selector})")
+                    button.scroll_into_view_if_needed()
+                    button.click(force=True)
+                    return True
+                except Exception as e:
+                    print(f"[DEBUG] Button click failed: {e}")
                     continue
-
-                button.click()
-                return True
         except:
             pass
+
+    print("[DEBUG] No Continue/Next buttons found, trying general submit...")
+    # Fallback: try any enabled submit button
+    try:
+        submit_buttons = page.query_selector_all('button[type="submit"]')
+        for btn in submit_buttons:
+            if btn.is_visible() and btn.is_enabled():
+                btn.click(force=True)
+                return True
+    except:
+        pass
 
     return False
 

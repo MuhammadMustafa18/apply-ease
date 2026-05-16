@@ -4,8 +4,8 @@ import pdfplumber
 from typing import List, Optional, Union
 
 from pydantic import BaseModel, Field
-from langchain_groq import ChatGroq
 from dotenv import load_dotenv
+from groq_fallback import GROQ_FALLBACK_MODELS, invoke_structured_with_fallback
 load_dotenv()
 # -------------------- SCHEMA --------------------
 
@@ -79,13 +79,6 @@ def extract_text(file_path):
         raise ValueError("Unsupported file format")
 
 
-# -------------------- LLM SETUP --------------------
-
-llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0)
-
-structured_llm = llm.with_structured_output(Resume)
-
-
 def call_llm_for_parsing(text: str) -> dict:
     prompt = f"""
     Extract resume into structured format.
@@ -111,7 +104,7 @@ def call_llm_for_parsing(text: str) -> dict:
     """
 
     try:
-        result = structured_llm.invoke(prompt)
+        result = invoke_structured_with_fallback(prompt, Resume, GROQ_FALLBACK_MODELS, temperature=0)
         return result.model_dump()
     except Exception as e:
         print("LLM parsing failed:", e)
