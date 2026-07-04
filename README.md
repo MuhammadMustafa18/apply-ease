@@ -1,6 +1,6 @@
 # Apply-Ease: Smart Job Application Assistant
 
-Apply-Ease is a sophisticated, AI-powered tool designed to streamline the job application process. Inspired by the minimalist and warm design philosophy of Anthropic's Claude, Apply-Ease helps you evaluate how well your resumes match job descriptions and automatically optimizes them for better ATS compatibility.
+Apply-Ease is a mid, AI-powered tool designed to streamline the job application process. Inspired by the minimalist and warm design philosophy of Anthropic's Claude, Apply-Ease helps you evaluate how well your resumes match job descriptions and automatically optimizes them for better ATS compatibility.
 
 ![Apply-Ease Hero Placeholder](frontend/src/assets/hero.png)
 
